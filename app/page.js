@@ -1,11 +1,61 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 
-const CATS = ["Featured","Photography","Fashion","Interiors","Graphic Design","Art","Branding","Typography","Architecture","Textiles","Posters","Painting","Portraits","Cinema","Film","Motion","Technology","Nature","Design","Weddings","Interfaces"];
-const Q = { Featured:"South Asian contemporary art photography design", Photography:"South Asia photography", Fashion:"South Asia fashion dress", Interiors:"South Asia interior furniture design", "Graphic Design":"South Asia graphic design poster", Art:"South Asia modern art painting", Branding:"South Asia packaging brand design", Typography:"South Asia lettering typography print", Architecture:"South Asia architecture building", Textiles:"South Asia textile sari fabric", Posters:"India poster film advertising", Painting:"South Asia modern painting", Portraits:"South Asia portrait photography", Cinema:"India cinema film still", Film:"India film poster photograph", Motion:"South Asia design object", Technology:"India design technology object", Nature:"South Asia landscape nature photography", Design:"South Asia design object", Weddings:"South Asia wedding dress jewellery", Interfaces:"India design device object" };
 const FEATQ = ["India miniature painting","India sculpture","India photograph","India poster","sari textile","India painting","Dhaka photograph","Pakistan art","India architecture","India manuscript","Bombay portrait","Sri Lanka art"];
-const TREND = ["Dhaka street photography","Saris in motion","Bollywood poster colour","Monsoon architecture","Indigo textiles","Studio portraits of Bombay"];
-const CLUSTERS = [ {t:"Dhaka street photography",q:"Dhaka street photography Bangladesh",by:"@archive"}, {t:"Poster colour",q:"India film poster colour",by:"@archive"}, {t:"The sari in motion",q:"sari textile India dress",by:"@archive"}, {t:"Concrete and monsoon",q:"South Asia modern architecture concrete",by:"@archive"} ];
+const PHRASES = ["Dhaka street photography","Saris in motion","Bollywood poster colour","Monsoon architecture","Indigo textiles","Studio portraits of Bombay","Peacocks in miniature","Elephants at court","Night in the bazaar","Letters in gold leaf"];
+const BROWSE = [
+  { g:"Motifs", items:[
+    ["Hands and gestures",["mudra hand gesture India","hands miniature painting India"]],
+    ["Eyes",["eye India painting","eyes goddess India art"]],
+    ["Serpents",["serpent naga India","snake India art"]],
+    ["Lotus and flowers",["lotus India art","flower painting India"]],
+    ["Peacocks",["peacock India","peacock miniature painting","peacock textile"]],
+    ["Wheels and suns",["sun wheel India art","chakra India sculpture"]],
+    ["Knots and patterns",["geometric pattern India textile","knot pattern India"]]
+  ]},
+  { g:"Creatures", items:[
+    ["Elephants",["elephant India painting","elephant sculpture India"]],
+    ["Tigers and lions",["tiger India painting","lion India sculpture"]],
+    ["Horses",["horse India painting","horse sculpture India"]],
+    ["Birds",["bird India painting","birds miniature India"]],
+    ["Fish",["fish India art","fish painting India"]],
+    ["Mythical creatures",["mythical creature India","demon god India painting"]]
+  ]},
+  { g:"Materials", items:[
+    ["Gold",["gold India jewellery","gold India art"]],
+    ["Ivory and bone",["ivory India carving","bone India"]],
+    ["Indigo",["indigo textile India","indigo dye India"]],
+    ["Marble and stone",["marble India sculpture","stone carving India"]],
+    ["Bronze",["bronze India sculpture","bronze deity India"]],
+    ["Silk",["silk textile India","silk sari India"]],
+    ["Paper",["paper manuscript India","paper painting India"]]
+  ]},
+  { g:"Colours and moods", items:[
+    ["Deep blue",["blue India painting","blue pottery India"]],
+    ["Red and gold",["red gold India textile","red miniature painting India"]],
+    ["Night",["night India painting","night scene India photograph"]],
+    ["Gardens",["garden India miniature painting","garden India art"]],
+    ["Monsoon",["monsoon India painting","rain India photograph"]],
+    ["Celebrations",["festival celebration India","wedding celebration India"]]
+  ]},
+  { g:"Forms", items:[
+    ["Miniature worlds",["miniature painting India","miniature world India"]],
+    ["Maps and diagrams",["map India","diagram India manuscript"]],
+    ["Letters and scripts",["calligraphy India manuscript","script letters India"]],
+    ["Jewellery",["jewellery India","gold jewelry India"]],
+    ["Masks",["mask India","mask South Asia"]],
+    ["Photographs of streets",["street photograph India","street scene India photograph"]]
+  ]},
+  { g:"Eras", items:[
+    ["Ancient",["ancient India sculpture","ancient India art"]],
+    ["Medieval",["medieval India art","medieval India sculpture"]],
+    ["1600s",["17th century India painting","Mughal painting 1600"]],
+    ["1700s",["18th century India painting","India painting 1700s"]],
+    ["1800s",["19th century India photograph","India painting 1800s"]],
+    ["1900s",["20th century India photograph","India poster 1900s"]],
+    ["Today",["contemporary India art","contemporary South Asia photography"]]
+  ]}
+];
 async function fetchMet(q, modern, page, cap) {
   const scan = 60;
   const s = await fetch(`https://collectionapi.metmuseum.org/public/collection/v1.1/search?hasImages=true&limit=${scan}&offset=${page * scan}&q=${encodeURIComponent(q)}`).then(r => r.json()).catch(() => null);
@@ -64,6 +114,10 @@ async function fetchQuery(q, page) {
   const [a,b,c,d,e,f] = await Promise.all([fetchVA(q, modern, page, 30), fetchCLE(q, modern, page, 40), fetchMet(q, modern, page, 20), fetchAIC(q, modern, page, 24), fetchCommons(q, modern, page, 20), fetchOpenverse(q, modern, page, 20)]);
   return dedupe(interleave([a,e,f,b,c,d])).slice(0, 72);
 }
+async function fetchTerms(terms, page) {
+  const lists = await Promise.all(terms.map(t => fetchQuery(t, page)));
+  return dedupe(interleave(lists)).slice(0, 72);
+}
 async function fetchFeatured(page) {
   const modern = false;
   const lists = await Promise.all(FEATQ.map(async (q, qi) => {
@@ -81,8 +135,8 @@ async function fetchFeatured(page) {
 }
 
 export default function Page() {
-  const [cat, setCat] = useState("Featured");
   const [query, setQuery] = useState("");
+  const [view, setView] = useState({ type:"featured" });
   const [items, setItems] = useState([]);
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -90,40 +144,47 @@ export default function Page() {
   const [selShow, setSelShow] = useState(false);
   const [boardOpen, setBoardOpen] = useState(false);
   const [boardShow, setBoardShow] = useState(false);
-  const [booted, setBooted] = useState(false);
+  const [browseOpen, setBrowseOpen] = useState(false);
+  const [browseShow, setBrowseShow] = useState(false);
+  const [srcOpen, setSrcOpen] = useState(false);
+  const [srcShow, setSrcShow] = useState(false);
+  const [tryIdx, setTryIdx] = useState(0);
   const [board, setBoard] = useState(() => { try { return JSON.parse(localStorage.getItem("saa-board") || "[]"); } catch { return []; } });
-  const [sugg] = useState(() => shuffle(TREND).slice(0, 2));
+  const [sugg] = useState(() => shuffle(PHRASES).slice(0, 2));
   const inputRef = useRef(null);
   const sentinelRef = useRef(null);
   const loadingRef = useRef(false);
   const moreRef = useRef(null);
-  const marqueeRef = useRef(null);
+  const viewRef = useRef(view);
   const sheetRef = useRef(null);
   const dragRef = useRef(null);
-  const currentQ = () => query.trim() || Q[cat] || Q.Featured;
+  viewRef.current = view;
 
-  async function load(c, q, p) { setLoading(true); loadingRef.current = true; const qq = q.trim(); const r = (!qq && c === "Featured") ? await fetchFeatured(p) : await fetchQuery(qq || Q[c] || Q.Featured, p); setItems(shuffle(r)); setLoading(false); loadingRef.current = false; }
-  useEffect(() => { load(cat, query, 0); setPage(0); }, [cat]);
-  useEffect(() => { const t = setTimeout(() => setBooted(true), 900); return () => clearTimeout(t); }, []);
+  async function fetchView(v, p) {
+    if (v.type === "featured") return fetchFeatured(p);
+    if (v.type === "terms") return fetchTerms(v.terms, p);
+    return fetchQuery(v.q, p);
+  }
+  async function load(v, p) { setLoading(true); loadingRef.current = true; const r = await fetchView(v, p); setItems(shuffle(r)); setLoading(false); loadingRef.current = false; }
+  useEffect(() => { load(view, 0); }, []);
+  useEffect(() => { const t = setInterval(() => setTryIdx(i => i + 1), 3500); return () => clearInterval(t); }, []);
   useEffect(() => { try { localStorage.setItem("saa-board", JSON.stringify(board)); } catch {} }, [board]);
-  useEffect(() => { const h = e => { if (e.key === "/" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); inputRef.current && inputRef.current.focus(); } if (e.key === "Escape") { closeSel(); closeBoard(); } }; window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [sel, boardOpen]);
-  useEffect(() => {
-    const el = marqueeRef.current; if (!el) return;
-    const io = new IntersectionObserver(en => { el.classList.toggle("paused", !en[0].isIntersecting); }, { threshold: 0.02 });
-    io.observe(el);
-    const vis = () => el.classList.toggle("paused", document.hidden);
-    document.addEventListener("visibilitychange", vis);
-    return () => { io.disconnect(); document.removeEventListener("visibilitychange", vis); };
-  }, [items]);
 
   const openSel = it => { setSel(it); requestAnimationFrame(() => requestAnimationFrame(() => setSelShow(true))); };
   const closeSel = () => { if (!sel) return; setSelShow(false); setTimeout(() => setSel(null), 280); };
   const openBoard = () => { setBoardOpen(true); requestAnimationFrame(() => requestAnimationFrame(() => setBoardShow(true))); };
   const closeBoard = () => { if (!boardOpen) return; setBoardShow(false); setTimeout(() => setBoardOpen(false), 280); };
+  const openBrowse = () => { setBrowseOpen(true); requestAnimationFrame(() => requestAnimationFrame(() => setBrowseShow(true))); };
+  const closeBrowse = () => { if (!browseOpen) return; setBrowseShow(false); setTimeout(() => setBrowseOpen(false), 280); };
+  const openSrc = () => { setSrcOpen(true); requestAnimationFrame(() => requestAnimationFrame(() => setSrcShow(true))); };
+  const closeSrc = () => { if (!srcOpen) return; setSrcShow(false); setTimeout(() => setSrcOpen(false), 280); };
+  useEffect(() => { const h = e => { if (e.key === "/" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); inputRef.current && inputRef.current.focus(); } if (e.key === "Escape") { closeSel(); closeBoard(); closeBrowse(); closeSrc(); } }; window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [sel, boardOpen, browseOpen, srcOpen]);
   const saved = id => board.some(b => b.id === id);
   const toggle = it => setBoard(b => saved(it.id) ? b.filter(x => x.id !== it.id) : [...b, it]);
-  const search = () => { setPage(0); load(cat, query, 0); };
-  const more = async () => { if (loadingRef.current) return; const p = page + 1; setPage(p); setLoading(true); loadingRef.current = true; const qq = query.trim(); const r = (!qq && cat === "Featured") ? await fetchFeatured(p) : await fetchQuery(currentQ(), p); setItems(prev => dedupe([...prev, ...shuffle(r)])); setLoading(false); loadingRef.current = false; };
+  const go = v => { setView(v); viewRef.current = v; setPage(0); load(v, 0); window.scrollTo(0, 0); };
+  const search = () => { const q = query.trim(); go(q ? { type:"query", q } : { type:"featured" }); };
+  const browseTo = terms => { closeBrowse(); go({ type:"terms", terms }); };
+  const more = async () => { if (loadingRef.current) return; const p = page + 1; setPage(p); setLoading(true); loadingRef.current = true; const r = await fetchView(viewRef.current, p); setItems(prev => dedupe([...prev, ...shuffle(r)])); setLoading(false); loadingRef.current = false; };
   moreRef.current = more;
   useEffect(() => {
     const el = sentinelRef.current; if (!el) return;
@@ -131,51 +192,44 @@ export default function Page() {
     io.observe(el);
     return () => io.disconnect();
   }, [items, loading]);
-  const row = items.slice(0, 10); const row2 = [...row].reverse();
-  const dup = a => [...a, ...a];
-  const boot = booted ? "" : " boot";
 
   const onHandleStart = e => { dragRef.current = { y: e.touches[0].clientY, dy: 0 }; };
   const onHandleMove = e => { if (!dragRef.current || !sheetRef.current) return; const dy = Math.max(0, e.touches[0].clientY - dragRef.current.y); dragRef.current.dy = dy; sheetRef.current.style.transition = "none"; sheetRef.current.style.transform = `translateY(${dy}px)`; };
   const onHandleEnd = () => { if (!dragRef.current || !sheetRef.current) return; const dy = dragRef.current.dy; sheetRef.current.style.transition = ""; sheetRef.current.style.transform = ""; dragRef.current = null; if (dy > 96) closeSel(); };
 
   return (<>
-    <header className={"top" + boot}>
-      <div className="row1">
+    <div className="floatui">
+      <nav className="fpill navpill" aria-label="Archive">
         <span className="mark">{Array.from({length:9}).map((_,i)=><i key={i}/>)}</span>
-        <span className="word">South Asian Archive</span><span className="spacer"/>
-        <button className="boardbtn" onClick={openBoard}>+ Board <b>{board.length}</b></button>
+        <button onClick={() => { setQuery(""); go({ type:"featured" }); }}>Explore</button>
+        <button onClick={openBrowse}>Browse</button>
+        <button onClick={openBoard}>Boards</button>
+      </nav>
+      <div className="centre">
+        <form className="fpill searchpill" onSubmit={e => { e.preventDefault(); search(); }}>
+          <span className="chip"><span className="mark small">{Array.from({length:9}).map((_,i)=><i key={i}/>)}</span>South Asian Archive</span>
+          <input ref={inputRef} value={query} onChange={e => setQuery(e.target.value)} placeholder={`Try '${PHRASES[tryIdx % PHRASES.length]}'`} aria-label="Search the archive"/>
+        </form>
+        <div className="suggest">
+          {sugg.map((t,i) => <button key={t} className="fpill suggpill" onClick={() => { setQuery(t); go({ type:"query", q:t }); }}>{items[i * 7] && <img src={items[i * 7].img} alt=""/>}{t}</button>)}
+        </div>
       </div>
-      <div className="searchbar">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#141414" strokeWidth="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-        <input ref={inputRef} value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => e.key === "Enter" && search()} placeholder="Try 'Dhaka street photography'" aria-label="Search the archive"/>
-        <button className="searchbtn" onClick={search}>Search</button>
-      </div>
-      <div className="suggest">{sugg.map(t => <button key={t} onClick={() => { setQuery(t); load(cat, t, 0); }}>Try ‘{t}’</button>)}</div>
-      <nav className="pills">{CATS.map(c => <button key={c} className={"pill" + (c === cat && !query.trim() ? " on" : "")} onClick={() => { setQuery(""); setCat(c); }}>{c}</button>)}</nav>
-    </header>
-    <main>
-      {row.length > 0 && (<div className={"marquee" + boot} ref={marqueeRef}>
-        <div className="track">{dup(row).map((it,i) => (<button className="tile" key={it.id+i} onClick={() => openSel(it)}><span className="img" style={{display:"block"}}><img src={it.img} alt={it.title} loading="lazy"/></span><span className="cap"><span>{it.title}</span><span>{it.museum}</span></span></button>))}</div>
-        <div className="track rev">{dup(row2).map((it,i) => (<button className="tile" key={it.id+i} onClick={() => openSel(it)}><span className="img" style={{display:"block"}}><img src={it.img} alt={it.title} loading="lazy"/></span><span className="cap"><span>{it.title}</span><span>{it.museum}</span></span></button>))}</div>
-      </div>)}
-      <h1 className="headline">Open access art from South Asia, free to use and reuse.</h1>
-      <p className="sub">Art from every century. The interface is the modern part.</p>
+      <button className="fpill boardpill" onClick={openBoard}>+ Board <b>{board.length}</b></button>
+    </div>
 
-      <div className={"secanim d3" + boot}>
-      <h2 className="sec">Selected by the Archive</h2>
-      <div className="clusters">{CLUSTERS.map((c,i) => { const imgs = items.slice(i*3, i*3+3); return (<button className="cluster" key={c.t} onClick={() => { setQuery(c.q); load(cat, c.q, 0); }}><span className="tri">{imgs.map(it => <img key={it.id} src={it.img} alt="" loading="lazy"/>)}</span><h3>{c.t}</h3><p>{c.by} · {imgs.length * 9 + 12} elements</p></button>); })}</div>
+    {browseOpen && (<div className={"browse" + (browseShow ? " show" : "")} role="dialog" aria-label="Browse categories">
+      <div className="browsehead"><strong>Browse</strong><span className="spacer"/><button className="closebtn" onClick={closeBrowse}>Close</button></div>
+      {BROWSE.map(gr => (<div key={gr.g} className="bgroup">
+        <h3>{gr.g}</h3>
+        <div className="bpills">{gr.items.map(([label, terms]) => <button key={label} onClick={() => browseTo(terms)}>{label}</button>)}</div>
+      </div>))}
+    </div>)}
 
-      <h2 className="sec">Trending searches</h2>
-      <div className="trend">{TREND.map((t,i) => (<button key={t} onClick={() => { setQuery(t); load(cat, t, 0); }}>{items[i] && <img src={items[i].img} alt=""/>}‘{t}’</button>))}</div>
-      </div>
-
-      <div className={"secanim d4" + boot}>
-      <h2 className="sec">Explore elements</h2>
-      {loading && items.length === 0 && <p className="count">Loading works from the Met, the V&A, the Art Institute of Chicago, the Cleveland Museum of Art, Wikimedia Commons and Openverse…</p>}
-      {!loading && items.length === 0 && (<div className="empty"><p>Nothing came back for that search. Try one of these:</p>{TREND.slice(0,3).map(t => <button key={t} onClick={() => { setQuery(t); load(cat, t, 0); }}>{t}</button>)}</div>)}
+    <main className="river">
+      {loading && items.length === 0 && <p className="note">Loading works from the Met, the V&A, the Art Institute of Chicago, the Cleveland Museum of Art, Wikimedia Commons and Openverse…</p>}
+      {!loading && items.length === 0 && (<div className="empty"><p>Nothing came back for that search. Try one of these:</p>{PHRASES.slice(0,3).map(t => <button key={t} onClick={() => { setQuery(t); go({ type:"query", q:t }); }}>{t}</button>)}</div>)}
       <div className="grid">
-        {items.length > 0 && (<div className="introcard"><strong>South Asian Archive is a search engine for open access art.</strong><p>Explore copyright free images from The Met, the V&A, and other sources.</p><p className="srcs">Live sources: The Met · V&A · Art Institute of Chicago · Cleveland Museum of Art · Wikimedia Commons · Openverse</p></div>)}
+        {items.length > 0 && (<div className="introcard"><strong>South Asian Archive is a search engine for open access art.</strong><p>Explore copyright free images from The Met, the V&A, and other sources, spanning every century.</p><p className="srcs">Live sources: The Met · V&A · Art Institute of Chicago · Cleveland Museum of Art · Wikimedia Commons · Openverse</p></div>)}
         {items.map(it => (<div className="card" key={it.id}>
           <button className="imgbtn" onClick={() => openSel(it)} aria-label={it.title}><span className="img" style={{display:"block"}}><img src={it.img} alt={it.title} loading="lazy"/></span></button>
           <span className="ctl">
@@ -186,14 +240,9 @@ export default function Page() {
         </div>))}
       </div>
       {items.length > 0 && <><p className="count">{items.length} works shown{loading ? " · loading more…" : ""}</p><div ref={sentinelRef} className="sentinel"/></>}
-      </div>
-
-      <footer>
-        <h2>Sources and licences</h2>
-        <p>Every image on this page is fetched live from an open collection and is never rehosted here. Sources: The Met, the V&A, the Art Institute of Chicago, the Cleveland Museum of Art, Wikimedia Commons and Openverse. Works from The Met, the Art Institute of Chicago and the Cleveland Museum of Art are CC0 and in the public domain, free for any use without permission. Wikimedia Commons and Openverse works are public domain, CC0 or CC BY, and each work carries its own licence label. Works from the V&A are shown with their museum as the source, and rights vary by object, so check the licence on the source page before reuse. Each work shows its source and licence, and a download is offered only when the work is in the public domain or CC0.</p>
-        <p>The archive spans all centuries, from miniature painting and sculpture to contemporary photography. The interface is the modern part. This project is open source under the MIT licence. Code contributions and new museum adapters are welcome.</p>
-      </footer>
     </main>
+
+    <button className="fpill srcbtn" onClick={openSrc}>Sources</button>
 
     {sel && (<div className={"overlay" + (selShow ? " show" : "")} onClick={closeSel}><div className="sheet" ref={sheetRef} onClick={e => e.stopPropagation()}>
       <div className="handle" onTouchStart={onHandleStart} onTouchMove={onHandleMove} onTouchEnd={onHandleEnd}><span/></div>
@@ -222,5 +271,11 @@ export default function Page() {
       {board.map(it => (<div className="item" key={it.id}><img src={it.img} alt=""/><span style={{flex:1}}>{it.title}<br/><small style={{color:"#9a9a9a"}}>{it.museum}</small></span><button onClick={() => toggle(it)}>Remove</button></div>))}
       {board.length > 0 && <button className="loadmore" onClick={() => setBoard([])}>Clear all</button>}
     </aside></>)}
+
+    {srcOpen && (<div className={"overlay" + (srcShow ? " show" : "")} onClick={closeSrc}><div className="sheet srcsheet" onClick={e => e.stopPropagation()}>
+      <div className="row1"><strong>Sources and licences</strong><span className="spacer"/><button className="closebtn" onClick={closeSrc}>Close</button></div>
+      <p>Every image on this page is fetched live from an open collection and is never rehosted here. Sources: The Met, the V&A, the Art Institute of Chicago, the Cleveland Museum of Art, Wikimedia Commons and Openverse. Works from The Met, the Art Institute of Chicago and the Cleveland Museum of Art are CC0 and in the public domain, free for any use without permission. Wikimedia Commons and Openverse works are public domain, CC0 or CC BY, and each work carries its own licence label. Works from the V&A are shown with their museum as the source, and rights vary by object, so check the licence on the source page before reuse. Each work shows its source and licence, and a download is offered only when the work is in the public domain or CC0.</p>
+      <p>The archive spans every century, from miniature painting and sculpture to photography taken this year. This project is open source under the MIT licence. Code contributions and new museum adapters are welcome.</p>
+    </div></div>)}
   </>);
 }
