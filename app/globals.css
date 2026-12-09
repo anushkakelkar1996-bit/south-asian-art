@@ -89,3 +89,16 @@ header.top.boot{animation:rise 480ms var(--ease) both}
 .secanim.d4.boot{animation-delay:160ms}
 @media (max-width:640px){.tile{width:220px}.tile .img{height:200px}.headline{font-size:26px}.pill{min-height:44px;display:inline-flex;align-items:center}.boardbtn{width:124px}.searchbtn{width:92px}.trend button,.closebtn,.panel .item button,.empty button{min-height:44px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.overlay .sheet,.panel{transform:none;opacity:1}}
+.suggest{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.suggest button{border:1px solid #e3e3e3;border-radius:999px;padding:8px 14px;font-size:13.5px;color:var(--grey);background:#fff}
+.suggest button:hover{color:var(--ink);border-color:#c9c9c9}
+.introcard{break-inside:avoid;margin:0 0 16px;background:var(--greige);border-radius:14px;padding:22px 20px;font-size:16px;line-height:1.45}
+.introcard strong{font-size:19px;letter-spacing:-.01em;line-height:1.3;display:block}
+.introcard p{margin:10px 0 0;color:var(--grey);font-size:14.5px}
+.introcard .srcs{font-size:12.5px;color:var(--light)}
+.card{position:relative}
+.card .imgbtn{display:block;width:100%;padding:0;text-align:left}
+.card .ctl{position:absolute;top:8px;right:8px;display:flex;gap:6px;opacity:0;pointer-events:none;transition:opacity 190ms var(--ease);z-index:3}
+.card .ctl button,.card .ctl a{background:#fff;color:var(--ink);border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:600;text-decoration:none;box-shadow:0 4px 16px rgba(0,0,0,.18)}
+@media (hover:hover) and (pointer:fine){.card:hover .ctl{opacity:1;pointer-events:auto}}
+.sentinel{height:4px}

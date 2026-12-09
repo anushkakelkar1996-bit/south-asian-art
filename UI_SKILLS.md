@@ -36,3 +36,6 @@ Source: https://aiforui.dev/skills - Emil Kowalski, public summaries only. Full 
 
 ## Installed 2026-12-09
 All 22 skills from github.com/emilkowalski/skills installed for this project in .agents/skills/ (the standard location the skills CLI uses) and mirrored in skills/. The npx installer hung waiting for an interactive prompt, so the files were installed directly from the same repo, identical content.
+
+## Taste correction 2026-12-09
+- Content does not need to be modern. All centuries welcome by default, like Cosmos Public Work. The UI is the modern part. The 1950 floor is removed.
