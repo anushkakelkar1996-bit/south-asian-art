@@ -146,10 +146,10 @@ function anchorQuery(q) {
   return (anyRe(SA_STRONG_RE, s) || anyRe(SA_WEAK_RE, s)) ? q : q + " India";
 }
 const PATTERN = [
-  { s:"l", a:"d", ml:0, d:1.08 }, { s:"s", a:"b", ml:9, d:0.92 }, { s:"m", a:"a", ml:3, d:1 },
-  { s:"s", a:"e", ml:17, d:1.08 }, { s:"m", a:"c", ml:0, d:0.92 }, { s:"l", a:"a", ml:11, d:1 },
-  { s:"s", a:"c", ml:5, d:1 }, { s:"m", a:"b", ml:13, d:1.08 }, { s:"s", a:"a", ml:7, d:0.92 },
-  { s:"l", a:"e", ml:2, d:1 }, { s:"m", a:"d", ml:15, d:0.92 }, { s:"s", a:"b", ml:0, d:1.08 }
+  { s:"s", a:"b", ml:0, d:0.92 }, { s:"m", a:"a", ml:4, d:1 }, { s:"l", a:"a", ml:9, d:1.08 },
+  { s:"s", a:"e", ml:2, d:1 }, { s:"m", a:"c", ml:6, d:0.92 }, { s:"s", a:"a", ml:0, d:1.08 },
+  { s:"m", a:"b", ml:5, d:1 }, { s:"s", a:"c", ml:3, d:0.92 }, { s:"m", a:"d", ml:7, d:1.08 },
+  { s:"s", a:"b", ml:1, d:1 }, { s:"m", a:"e", ml:4, d:0.92 }, { s:"s", a:"a", ml:6, d:1 }
 ];
 const dedupe = arr => arr.filter((v,i) => arr.findIndex(x => (x.title.toLowerCase().trim() + "|" + x.img) === (v.title.toLowerCase().trim() + "|" + v.img)) === i);
 const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -275,6 +275,7 @@ export default function Page() {
       const ptr = pointerRef.current;
       let anyHot = false;
       fieldRef.current.querySelectorAll(".tile").forEach(el => {
+        if (el.classList.contains("introcard")) return;
         const d = parseFloat(el.dataset.depth || "1");
         const r = el.getBoundingClientRect();
         if (r.bottom < -260 || r.top > vh + 260) { if (el.style.transform) el.style.transform = ""; const st0 = magRef.current.get(el); if (st0) { st0.x = 0; st0.y = 0; st0.s = 1; } return; }
