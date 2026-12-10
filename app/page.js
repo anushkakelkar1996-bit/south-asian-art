@@ -145,6 +145,12 @@ function anchorQuery(q) {
   const s = " " + String(q || "").toLowerCase() + " ";
   return (anyRe(SA_STRONG_RE, s) || anyRe(SA_WEAK_RE, s)) ? q : q + " India";
 }
+const PATTERN = [
+  { s:"l", a:"d", ml:0, d:1.08 }, { s:"s", a:"b", ml:9, d:0.92 }, { s:"m", a:"a", ml:3, d:1 },
+  { s:"s", a:"e", ml:17, d:1.08 }, { s:"m", a:"c", ml:0, d:0.92 }, { s:"l", a:"a", ml:11, d:1 },
+  { s:"s", a:"c", ml:5, d:1 }, { s:"m", a:"b", ml:13, d:1.08 }, { s:"s", a:"a", ml:7, d:0.92 },
+  { s:"l", a:"e", ml:2, d:1 }, { s:"m", a:"d", ml:15, d:0.92 }, { s:"s", a:"b", ml:0, d:1.08 }
+];
 const dedupe = arr => arr.filter((v,i) => arr.findIndex(x => (x.title.toLowerCase().trim() + "|" + x.img) === (v.title.toLowerCase().trim() + "|" + v.img)) === i);
 const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function displayTitle(it) {
@@ -189,6 +195,7 @@ export default function Page() {
   const [loading, setLoading] = useState(true);
   const [sel, setSel] = useState(null);
   const [selShow, setSelShow] = useState(false);
+  const [flipped, setFlipped] = useState(false);
   const [boardOpen, setBoardOpen] = useState(false);
   const [boardShow, setBoardShow] = useState(false);
   const [browseOpen, setBrowseOpen] = useState(false);
@@ -203,7 +210,7 @@ export default function Page() {
   const [flashId, setFlashId] = useState(null);
   const [typing, setTyping] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [firstIn, setFirstIn] = useState(true);
+  const [deep, setDeep] = useState(false);
   const [swapN, setSwapN] = useState(0);
   const [intro, setIntro] = useState("boot");
   const [pct, setPct] = useState(0);
@@ -215,6 +222,7 @@ export default function Page() {
   const prevBoardRef = useRef(null);
   const inputRef = useRef(null);
   const sentinelRef = useRef(null);
+  const fieldRef = useRef(null);
   const loadingRef = useRef(false);
   const moreRef = useRef(null);
   const viewRef = useRef(view);
@@ -237,8 +245,29 @@ export default function Page() {
   }
   useEffect(() => { load(view, 0); }, []);
   useEffect(() => { const t = setInterval(() => setTryIdx(i => i + 1), 3500); return () => clearInterval(t); }, []);
-  useEffect(() => { const h = () => setScrolled(window.scrollY > 400); h(); window.addEventListener("scroll", h, { passive:true }); return () => window.removeEventListener("scroll", h); }, []);
-  useEffect(() => { if (items.length > 0 && firstIn) { const t = setTimeout(() => setFirstIn(false), 1500); return () => clearTimeout(t); } }, [items, firstIn]);
+  useEffect(() => { const h = () => { setScrolled(window.scrollY > 400); setDeep(window.scrollY > window.innerHeight * 3); }; h(); window.addEventListener("scroll", h, { passive:true }); return () => window.removeEventListener("scroll", h); }, []);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.matchMedia("(pointer: coarse)").matches) return;
+    let raf = 0, ticking = false;
+    const update = () => {
+      ticking = false;
+      if (document.hidden || introRef.current !== "done" || !fieldRef.current) return;
+      const vh = window.innerHeight;
+      fieldRef.current.querySelectorAll(".tile").forEach(el => {
+        const d = parseFloat(el.dataset.depth || "1");
+        if (d === 1) return;
+        const r = el.getBoundingClientRect();
+        if (r.bottom < -240 || r.top > vh + 240) { el.style.transform = ""; return; }
+        const off = (r.top + r.height / 2 - vh / 2) * (d - 1) * 0.45;
+        el.style.transform = `translateY(${off.toFixed(1)}px)`;
+      });
+    };
+    const onScroll = () => { if (!ticking) { ticking = true; raf = requestAnimationFrame(update); } };
+    window.addEventListener("scroll", onScroll, { passive:true });
+    onScroll();
+    return () => { window.removeEventListener("scroll", onScroll); cancelAnimationFrame(raf); };
+  }, [items]);
   useEffect(() => { try { localStorage.setItem("saa-board", JSON.stringify(board)); } catch {} }, [board]);
   useEffect(() => {
     if (prevBoardRef.current === null) { prevBoardRef.current = board.length; return; }
@@ -267,7 +296,6 @@ export default function Page() {
     try { if (sessionStorage.getItem("maa-intro")) play = false; } catch {}
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) play = false;
     if (!play) { setIntro("done"); return; }
-    setFirstIn(false);
     setIntro("count");
     const fs = setTimeout(() => { if (introRef.current !== "done") finishIntro(false); }, 6000);
     return () => clearTimeout(fs);
@@ -307,17 +335,17 @@ export default function Page() {
     later(() => finishIntro(true), 1470);
   }, [intro]);
 
-  const openSel = it => { setSel(it); requestAnimationFrame(() => requestAnimationFrame(() => setSelShow(true))); };
-  const closeSel = () => { if (!sel) return; setSelShow(false); setTimeout(() => setSel(null), 280); };
+  const openSel = it => { setFlipped(false); setSel(it); requestAnimationFrame(() => requestAnimationFrame(() => setSelShow(true))); };
+  const closeSel = () => { if (!sel) return; setSelShow(false); setTimeout(() => { setSel(null); setFlipped(false); }, 280); };
   const openBoard = () => { setBoardOpen(true); requestAnimationFrame(() => requestAnimationFrame(() => setBoardShow(true))); };
   const closeBoard = () => { if (!boardOpen) return; setBoardShow(false); setTimeout(() => setBoardOpen(false), 280); };
   const openBrowse = () => { setBrowseOpen(true); requestAnimationFrame(() => requestAnimationFrame(() => setBrowseShow(true))); };
   const closeBrowse = () => { if (!browseOpen) return; setBrowseShow(false); setTimeout(() => setBrowseOpen(false), 280); };
   const openSrc = () => { setSrcOpen(true); requestAnimationFrame(() => requestAnimationFrame(() => setSrcShow(true))); };
   const closeSrc = () => { if (!srcOpen) return; setSrcShow(false); setTimeout(() => setSrcOpen(false), 280); };
-  const swapTo = it => { setSel(it); setSwapN(n => n + 1); };
-  const navSel = dir => { if (!sel) return; const i = items.findIndex(x => x.id === sel.id); const n = items[i + dir]; if (n) swapTo(n); };
-  useEffect(() => { const h = e => { if (e.key === "/" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); inputRef.current && inputRef.current.focus(); } if (e.key === "Escape") { closeSel(); closeBoard(); closeBrowse(); closeSrc(); } if (sel && document.activeElement.tagName !== "INPUT") { if (e.key === "ArrowRight") navSel(1); if (e.key === "ArrowLeft") navSel(-1); } }; window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [sel, boardOpen, browseOpen, srcOpen, items]);
+  const swapTo = it => { setSel(it); setFlipped(false); setSwapN(n => n + 1); };
+  const navSel = dir => { if (!sel) return; const i = items.findIndex(x => x.id === sel.id); if (i < 0) return; const n = items[i + dir]; if (n) swapTo(n); };
+  useEffect(() => { const h = e => { if (e.key === "/" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); inputRef.current && inputRef.current.focus(); } if (e.key === "Escape") { closeSel(); closeBoard(); closeBrowse(); closeSrc(); } if (sel && document.activeElement.tagName !== "INPUT") { if (e.key === "ArrowRight") navSel(1); if (e.key === "ArrowLeft") navSel(-1); if (e.key === "f" || e.key === "F") setFlipped(f => !f); } }; window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [sel, boardOpen, browseOpen, srcOpen, items]);
   const saved = id => board.some(b => b.id === id);
   const toggle = it => { const was = saved(it.id); setBoard(b => was ? b.filter(x => x.id !== it.id) : [...b, it]); if (!was) { setFlashId(it.id); setTimeout(() => setFlashId(f => f === it.id ? null : f), 950); } };
   const go = v => { setView(v); viewRef.current = v; setPage(0); load(v, 0); window.scrollTo(0, 0); };
@@ -357,6 +385,8 @@ export default function Page() {
       <button className="fpill boardpill" onClick={openBoard}>+ Board <b>{board.length}</b></button>
     </div>
 
+    <div className={"bigmark" + (intro !== "done" || view.type === "query" || deep ? " hide" : "") + (browseOpen || boardOpen || sel ? " dim" : "")} aria-hidden="true"><span className="bigmark-main">Mughal</span><span className="bigmark-sub">Art Archive</span></div>
+
     {browseOpen && (<div className={"browse" + (browseShow ? " show" : "")} role="dialog" aria-label="Browse categories">
       <div className="browsehead"><strong>Browse</strong><span className="spacer"/><button className="closebtn" onClick={closeBrowse}>Close</button></div>
       {BROWSE.map((gr, gi) => (<div key={gr.g} className="bgroup" style={{"--gi": gi}}>
@@ -369,16 +399,11 @@ export default function Page() {
     <main className="river">
       {loading && items.length === 0 && <p className="note">Loading works from the Met, the V&A, the Art Institute of Chicago, the Cleveland Museum of Art, Wikimedia Commons and Openverse…</p>}
       {!loading && items.length === 0 && (<div className="empty"><p>Nothing came back for that search. Try one of these:</p>{PHRASES.slice(0,3).map(([label, q]) => <button key={label} onClick={() => { setQuery(label); go({ type:"query", q }); }}>{label}</button>)}</div>)}
-      <div className={"grid" + (firstIn ? " first" : "")}>
-        {items.length > 0 && (<div className="introcard"><strong>Miniature Worlds</strong><p>Small paintings, vast universes, from the courts and monasteries of South Asia.</p><p>Mughal Art Archive is a search engine for open access art. Explore copyright free images from The Met, the V&A, and other sources, spanning every century.</p><p className="srcs">Live sources: The Met · V&A · Art Institute of Chicago · Cleveland Museum of Art · Wikimedia Commons · Openverse</p></div>)}
-        {items.map((it, idx) => (<div className="card" key={it.id} style={{"--i": Math.min(idx, 24)}}>
-          <button className="imgbtn" onClick={() => openSel(it)} aria-label={displayTitle(it)}><span className="img" style={{display:"block"}}><img src={it.img} alt={displayTitle(it)} loading="lazy" onLoad={e => e.currentTarget.classList.add("ld")} onError={e => e.currentTarget.classList.add("ld")}/></span></button>
-          <span className="ctl">
-            <button className={flashId === it.id ? "savedflash" : ""} onClick={() => toggle(it)}>{flashId === it.id || saved(it.id) ? "Saved" : "Save"}</button>
-            <button onClick={() => openSel(it)}>Open</button>
-            {it.pd && <a href={it.full} target="_blank" rel="noreferrer" download>Download</a>}
-          </span>
-        </div>))}
+      <div className="field" ref={fieldRef}>
+        {items.length > 0 && (<div className="tile sz-m introcard" data-depth="1"><strong>Miniature Worlds</strong><p>Small paintings, vast universes, from the courts and monasteries of South Asia.</p><p>Mughal Art Archive is a search engine for open access art. Explore copyright free images from The Met, the V&A, and other sources, spanning every century.</p><p className="srcs">Live sources: The Met · V&A · Art Institute of Chicago · Cleveland Museum of Art · Wikimedia Commons · Openverse</p></div>)}
+        {items.map((it, idx) => { const p = PATTERN[idx % PATTERN.length]; return (<div className={`tile sz-${p.s} ap-${p.a}`} key={it.id} data-depth={p.d} style={{ marginLeft: p.ml + "%" }}>
+          <button className="tbtn" onClick={() => openSel(it)} aria-label={displayTitle(it)}><img src={it.img} alt={displayTitle(it)} loading="lazy" onLoad={e => e.currentTarget.classList.add("ld")} onError={e => e.currentTarget.classList.add("ld")}/></button>
+        </div>); })}
       </div>
       {items.length > 0 && <><p className="count">{items.length} works shown{loading ? " · loading more…" : ""}</p><div ref={sentinelRef} className="sentinel"/></>}
     </main>
@@ -386,41 +411,51 @@ export default function Page() {
 
     <button className={"fpill srcbtn" + (justIn ? " just" : "")} onClick={openSrc}>Sources</button>
 
-    {sel && (<div className={"overlay" + (selShow ? " show" : "")} onClick={closeSel}><div className="sheet" ref={sheetRef} onClick={e => e.stopPropagation()}>
-      <div className="handle" onTouchStart={onHandleStart} onTouchMove={onHandleMove} onTouchEnd={onHandleEnd}><span/></div>
-      <div className="stage" key={"s" + swapN}>
-        <img className="big" src={sel.full} alt={displayTitle(sel)} onLoad={e => e.currentTarget.classList.add("ld")} onError={e => e.currentTarget.classList.add("ld")}/>
-        {items.findIndex(x => x.id === sel.id) > 0 && <button className="stagenav prev" onClick={() => navSel(-1)} aria-label="Previous work">‹</button>}
-        {items.findIndex(x => x.id === sel.id) < items.length - 1 && <button className="stagenav next" onClick={() => navSel(1)} aria-label="Next work">›</button>}
-      </div>
-      <div className="details" key={"d" + swapN}>
-        <h2 className="serif">{displayTitle(sel)}</h2><p className="sub">{sel.museum} · {sel.licence}</p>
-        <dl className="meta">
-          {sel.maker && <div><dt>Maker</dt><dd>{sel.maker}</dd></div>}
-          {sel.date && <div><dt>Date</dt><dd>{sel.date}</dd></div>}
-          {sel.place && <div><dt>Place</dt><dd>{sel.place}</dd></div>}
-          {sel.medium && <div><dt>Medium</dt><dd>{sel.medium}</dd></div>}
-          {sel.credit && <div><dt>Credit line</dt><dd>{sel.credit}</dd></div>}
-          {sel.acc && <div><dt>Accession number</dt><dd>{sel.acc}</dd></div>}
-        </dl>
-        <div className="actions">
-          <button onClick={() => toggle(sel)}>{saved(sel.id) ? "Saved" : "Save"}</button>
-          <a className="ghost" href={sel.url} target="_blank" rel="noreferrer">View at {sel.museum}</a>
-          {sel.pd && <a className="ghost" href={sel.full} target="_blank" rel="noreferrer" download>Download</a>}
+    {sel && (<div className={"overlay flipover" + (selShow ? " show" : "")} onClick={closeSel}><div className="fscene" onClick={e => e.stopPropagation()}>
+      <div className="fwrap" ref={sheetRef}>
+        <div className={"fcard" + (flipped ? " flipped" : "")} onClick={e => { if (e.target.closest("button, a")) return; setFlipped(f => !f); }}>
+          <div className="fface ffront" onTouchStart={onHandleStart} onTouchMove={onHandleMove} onTouchEnd={onHandleEnd}>
+            <div className="fimgwrap" key={"f" + swapN}><img className="big" src={sel.full} alt={displayTitle(sel)} onLoad={e => e.currentTarget.classList.add("ld")} onError={e => e.currentTarget.classList.add("ld")}/></div>
+          </div>
+          <div className="fface fback">
+            <div className="bcontent" key={"b" + swapN}>
+              <div className="bhead"><img className="bthumb" src={sel.img} alt=""/><div className="btitle"><h2 className="serif">{displayTitle(sel)}</h2><p className="sub">{sel.museum} · {sel.licence}</p></div></div>
+              <dl className="meta">
+                {sel.maker && <div><dt>Maker</dt><dd>{sel.maker}</dd></div>}
+                {sel.date && <div><dt>Date</dt><dd>{sel.date}</dd></div>}
+                {sel.place && <div><dt>Place</dt><dd>{sel.place}</dd></div>}
+                {sel.medium && <div><dt>Medium</dt><dd>{sel.medium}</dd></div>}
+                <div><dt>Museum</dt><dd>{sel.museum}</dd></div>
+                {sel.acc && <div><dt>Accession number</dt><dd>{sel.acc}</dd></div>}
+                <div><dt>Licence</dt><dd>{sel.licence}</dd></div>
+                {sel.credit && <div><dt>Credit line</dt><dd>{sel.credit}</dd></div>}
+              </dl>
+              <p className="srcnote">This work comes from {sel.museum}, fetched live from its open collection and never rehosted here.</p>
+              <div className="actions">
+                <button onClick={() => toggle(sel)}>{saved(sel.id) ? "Saved" : "Save to board"}</button>
+                {sel.pd && <a className="ghost" href={sel.full} target="_blank" rel="noreferrer" download>Download</a>}
+                <a className="ghost" href={sel.url} target="_blank" rel="noreferrer">View at {sel.museum}</a>
+              </div>
+              <h2 className="sec">More like this</h2>
+              <div className="mlt">{items.filter(x => x.id !== sel.id).slice(0,6).map(it => <button key={it.id} onClick={() => swapTo(it)} aria-label={displayTitle(it)}><img src={it.img} alt="" loading="lazy" onLoad={e => e.currentTarget.classList.add("ld")} onError={e => e.currentTarget.classList.add("ld")}/></button>)}</div>
+            </div>
+          </div>
         </div>
-        <h2 className="sec">More like this</h2>
-        <div className="mlt">{items.filter(x => x.id !== sel.id).slice(0,8).map(it => <button key={it.id} onClick={() => swapTo(it)} aria-label={displayTitle(it)}><img src={it.img} alt="" loading="lazy" onLoad={e => e.currentTarget.classList.add("ld")} onError={e => e.currentTarget.classList.add("ld")}/></button>)}</div>
+        {items.findIndex(x => x.id === sel.id) > 0 && <button className="fnav prev" onClick={() => navSel(-1)} aria-label="Previous work">‹</button>}
+        {items.findIndex(x => x.id === sel.id) >= 0 && items.findIndex(x => x.id === sel.id) < items.length - 1 && <button className="fnav next" onClick={() => navSel(1)} aria-label="Next work">›</button>}
+        <button className="fclose" onClick={closeSel} aria-label="Close">×</button>
       </div>
+      <button className="fhint" onClick={() => setFlipped(f => !f)}>{flipped ? "Flip back to the painting" : "Flip to learn more"}</button>
     </div></div>)}
 
     {boardOpen && (<><div className={"overlay flat" + (boardShow ? " show" : "")} onClick={closeBoard}/><aside className={"panel" + (boardShow ? " show" : "")}>
       <div className="row1"><strong>Your board</strong><span className="spacer"/><button className="closebtn" onClick={closeBoard}>Close</button></div>
       {board.length === 0 && <p className="sub" style={{marginTop:16}}>Nothing saved yet. Open a work and save it to start a board.</p>}
-      {board.map(it => (<div className="item" key={it.id}><img src={it.img} alt=""/><span className="serif" style={{flex:1}}>{displayTitle(it)}<br/><small style={{color:"#9a9a9a"}}>{it.museum}</small></span><button onClick={() => toggle(it)}>Remove</button></div>))}
+      {board.map(it => (<div className="item" key={it.id} onClick={() => { closeBoard(); openSel(it); }}><img src={it.img} alt=""/><span className="serif" style={{flex:1}}>{displayTitle(it)}<br/><small style={{color:"#9a9a9a"}}>{it.museum}</small></span><button onClick={e => { e.stopPropagation(); toggle(it); }}>Remove</button></div>))}
       {board.length > 0 && <button className="loadmore" onClick={() => setBoard([])}>Clear all</button>}
     </aside></>)}
 
-    {srcOpen && (<div className={"overlay" + (srcShow ? " show" : "")} onClick={closeSrc}><div className="sheet srcsheet" onClick={e => e.stopPropagation()}>
+    {srcOpen && (<div className={"overlay" + (srcShow ? " show" : "")} onClick={closeSrc}><div className="srcmodal" onClick={e => e.stopPropagation()}>
       <div className="row1"><strong>Sources and licences</strong><span className="spacer"/><button className="closebtn" onClick={closeSrc}>Close</button></div>
       <p>Every image on this page is fetched live from an open collection and is never rehosted here. Sources: The Met, the V&A, the Art Institute of Chicago, the Cleveland Museum of Art, Wikimedia Commons and Openverse. Works from The Met, the Art Institute of Chicago and the Cleveland Museum of Art are CC0 and in the public domain, free for any use without permission. Wikimedia Commons and Openverse works are public domain, CC0 or CC BY, and each work carries its own licence label. Works from the V&A are shown with their museum as the source, and rights vary by object, so check the licence on the source page before reuse. Each work shows its source and licence, and a download is offered only when the work is in the public domain or CC0.</p>
       <p>The archive spans every century, from miniature painting and sculpture to photography taken this year. This project is open source under the MIT licence. Code contributions and new museum adapters are welcome.</p>
