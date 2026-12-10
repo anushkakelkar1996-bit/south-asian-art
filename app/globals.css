@@ -61,7 +61,8 @@ button.fpill:active,.fpill button:active{transform:scale(.97)}
 .tile{flex:none;position:relative;will-change:auto}
 .tile .tbtn{display:block;width:100%;padding:0;text-align:left}
 .tile .tbtn:active{transform:scale(.99)}
-.tile img{width:100%;height:100%;object-fit:cover;display:block;opacity:.15;filter:saturate(.4);transition:opacity 900ms ease-out,filter 900ms ease-out}
+.tile img{width:100%;height:100%;object-fit:cover;display:block;opacity:.15;filter:saturate(.4);transition:opacity 900ms ease-out,filter 900ms ease-out,box-shadow 300ms var(--ease)}
+.tile.hot img{box-shadow:var(--shadow-lg)}
 .tile img.ld{opacity:1;filter:saturate(1)}
 .sz-s{width:172px}
 .sz-m{width:272px}
@@ -85,6 +86,15 @@ button.fpill:active,.fpill button:active{transform:scale(.97)}
 .bigmark.dim{opacity:.25}
 .bigmark.hide{opacity:0}
 .bigmark-main{display:block;font-family:"Arial Narrow","Helvetica Neue Condensed","Oswald",Impact,sans-serif;font-weight:700;text-transform:uppercase;font-size:clamp(84px,17.5vw,264px);line-height:.88;letter-spacing:.005em}
+.blw{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.08em;margin-bottom:-.08em}
+.bl{display:inline-block;transform:translateY(112%);transition:transform 700ms cubic-bezier(.19,1,.22,1)}
+.bigmark.in .bl{transform:none}
+.cursorlabel{position:fixed;left:0;top:0;z-index:96;pointer-events:none;background:#141414;color:#fff;font-size:12px;font-weight:600;letter-spacing:.04em;padding:6px 12px;border-radius:999px;opacity:0;will-change:transform}
+.burst{position:fixed;z-index:95;pointer-events:none}
+.burst span{position:absolute;left:-2.5px;top:-2.5px;width:5px;height:5px;border-radius:50%;background:#141414;animation:burstDot 450ms ease-out forwards}
+@keyframes burstDot{from{transform:translate(0,0);opacity:1}to{transform:translate(var(--dx),var(--dy));opacity:0}}
+.boardpill.pop b{animation:countPop 250ms cubic-bezier(.34,1.56,.64,1)}
+@keyframes countPop{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
 .bigmark-sub{display:block;margin-top:14px;font-size:clamp(11px,1.3vw,17px);font-weight:600;text-transform:uppercase;letter-spacing:.58em;text-indent:.58em}
 
 /* Sources floating link */
@@ -99,19 +109,33 @@ button.fpill:active,.fpill button:active{transform:scale(.97)}
 .overlay.flat{display:block}
 .overlay.show{opacity:1}
 .overlay.flipover{background:rgba(255,255,255,.92);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);align-items:center}
-.fscene{display:flex;flex-direction:column;align-items:center;gap:16px}
+.fscene{display:flex;flex-direction:column;align-items:center;gap:16px;perspective:1400px}
+.ftravel{position:relative;width:100%;height:100%;transform-style:preserve-3d}
+.fwrap{transform-style:preserve-3d}
+.ftravel.travel-next{animation:travelNext 240ms ease-out}
+.ftravel.travel-prev{animation:travelPrev 240ms ease-out}
+.ftravel.pulsing{animation:flipPulse 650ms cubic-bezier(.2,.7,.2,1)}
+@keyframes travelNext{0%{transform:translateX(0);opacity:1}45%{transform:translateX(-24px);opacity:0}55%{transform:translateX(24px);opacity:0}100%{transform:translateX(0);opacity:1}}
+@keyframes travelPrev{0%{transform:translateX(0);opacity:1}45%{transform:translateX(24px);opacity:0}55%{transform:translateX(-24px);opacity:0}100%{transform:translateX(0);opacity:1}}
+@keyframes flipPulse{0%{transform:scale(1)}50%{transform:scale(1.03)}100%{transform:scale(1)}}
+.fshadow{position:absolute;inset:3% 2%;border-radius:6px;box-shadow:0 24px 55px rgba(20,20,20,.30);opacity:.5;z-index:-1;pointer-events:none}
+.fscene.flipping .fshadow{animation:shadowDeep 650ms ease-in-out}
+@keyframes shadowDeep{0%{opacity:.5;transform:scale(1)}50%{opacity:.95;transform:scale(.965)}100%{opacity:.5;transform:scale(1)}}
+.ftilt{width:100%;height:100%;transition:transform 180ms ease-out;transform-style:preserve-3d}
+.spec{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 250ms ease;background:radial-gradient(420px circle at var(--specX,50%) var(--specY,50%),rgba(255,255,255,.30),rgba(255,255,255,0) 60%)}
+.ftilt.tilting .spec{opacity:1}
 .fwrap{position:relative;width:min(880px,94vw);height:min(78vh,760px);opacity:0;transform:scale(.94);transition:transform 260ms var(--drawer),opacity 260ms var(--drawer)}
 .overlay.show .fwrap{opacity:1;transform:none}
 .fcard{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform 650ms cubic-bezier(.2,.7,.2,1);cursor:pointer}
 .fcard.flipped{transform:rotateY(180deg)}
 .fface{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:#fff}
 .ffront{display:flex;align-items:center;justify-content:center}
-.fimgwrap{display:flex;align-items:center;justify-content:center;width:100%;height:100%;animation:fadeSwap 220ms ease-out}
+.fimgwrap{display:flex;align-items:center;justify-content:center;width:100%;height:100%}
 .fimgwrap img.big{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block;opacity:0;transition:opacity 300ms ease-out}
 .fimgwrap img.big.ld{opacity:1}
 @keyframes fadeSwap{from{opacity:.25}to{opacity:1}}
 .fback{transform:rotateY(180deg);overflow:auto;padding:26px 28px;border:1px solid var(--hair)}
-.bcontent{animation:fadeSwap 220ms ease-out}
+.bcontent{}
 .bhead{display:flex;gap:16px;align-items:flex-start}
 .bthumb{width:64px;height:80px;object-fit:cover;flex:none;background:var(--greige)}
 .btitle{min-width:0}

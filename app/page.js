@@ -216,6 +216,18 @@ export default function Page() {
   const [pct, setPct] = useState(0);
   const [wordOut, setWordOut] = useState(false);
   const [justIn, setJustIn] = useState(false);
+  const [burst, setBurst] = useState(null);
+  const [wordIn, setWordIn] = useState(false);
+  const [travel, setTravel] = useState("");
+  const [flipGo, setFlipGo] = useState(false);
+  const [cursorLabel, setCursorLabel] = useState(null);
+  const cursorRef = useRef(null);
+  const bigmarkRef = useRef(null);
+  const ftiltRef = useRef(null);
+  const pointerRef = useRef({ x: -999, y: -999, inField: false });
+  const magRef = useRef(new Map());
+  const hotRef = useRef(null);
+  const openRef = useRef(false);
   const readyRef = useRef({ settled:false, frac:0 });
   const introRef = useRef("boot");
   const timersRef = useRef([]);
@@ -230,6 +242,7 @@ export default function Page() {
   const dragRef = useRef(null);
   viewRef.current = view;
   introRef.current = intro;
+  useEffect(() => { openRef.current = !!(sel || boardOpen || browseOpen); }, [sel, boardOpen, browseOpen]);
 
   async function fetchView(v, p) {
     if (v.type === "featured") return fetchFeatured(p);
@@ -248,26 +261,74 @@ export default function Page() {
   useEffect(() => { const h = () => { setScrolled(window.scrollY > 400); setDeep(window.scrollY > window.innerHeight * 3); }; h(); window.addEventListener("scroll", h, { passive:true }); return () => window.removeEventListener("scroll", h); }, []);
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    if (window.matchMedia("(pointer: coarse)").matches) return;
-    let raf = 0, ticking = false;
-    const update = () => {
-      ticking = false;
-      if (document.hidden || introRef.current !== "done" || !fieldRef.current) return;
+    const fine = window.matchMedia("(pointer: fine)").matches;
+    let raf = 0, lastY = window.scrollY, vel = 0;
+    const loop = () => {
+      raf = requestAnimationFrame(loop);
+      if (document.hidden || introRef.current !== "done" || openRef.current || !fieldRef.current) return;
       const vh = window.innerHeight;
+      const sy = window.scrollY;
+      const dv = sy - lastY; lastY = sy;
+      vel = dv !== 0 ? vel * 0.75 + dv * 0.25 : vel * 0.88;
+      const skewBase = Math.max(-2.5, Math.min(2.5, vel * 0.2));
+      const t = performance.now() / 1000;
+      const ptr = pointerRef.current;
+      let anyHot = false;
       fieldRef.current.querySelectorAll(".tile").forEach(el => {
         const d = parseFloat(el.dataset.depth || "1");
-        if (d === 1) return;
         const r = el.getBoundingClientRect();
-        if (r.bottom < -240 || r.top > vh + 240) { el.style.transform = ""; return; }
-        const off = (r.top + r.height / 2 - vh / 2) * (d - 1) * 0.45;
-        el.style.transform = `translateY(${off.toFixed(1)}px)`;
+        if (r.bottom < -260 || r.top > vh + 260) { if (el.style.transform) el.style.transform = ""; const st0 = magRef.current.get(el); if (st0) { st0.x = 0; st0.y = 0; st0.s = 1; } return; }
+        let par = 0;
+        if (d !== 1) par = (r.top + r.height / 2 - vh / 2) * (d - 1) * 0.45;
+        let bob = 0;
+        if (el.dataset.bob === "1") { const seed = parseInt(el.dataset.seed || "0", 10); const amp = 4 + (seed * 37 % 31) / 10; const per = 5 + (seed * 53 % 30) / 10; const ph = (seed * 97 % 628) / 100; bob = Math.sin(t * 6.2832 / per + ph) * amp; }
+        let mx = 0, my = 0, ms = 1;
+        if (fine && ptr.inField) {
+          const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+          const dx = cx - ptr.x, dy = cy - ptr.y;
+          const dist = Math.hypot(dx, dy);
+          let tx = 0, ty = 0, ts = 1;
+          if (ptr.x >= r.left && ptr.x <= r.right && ptr.y >= r.top && ptr.y <= r.bottom) { ts = 1.04; anyHot = true; if (hotRef.current !== el) { if (hotRef.current) hotRef.current.classList.remove("hot"); hotRef.current = el; el.classList.add("hot"); } }
+          else if (dist < 260 && dist > 1) { const push = (1 - dist / 260) * 10; tx = dx / dist * push; ty = dy / dist * push; }
+          let st = magRef.current.get(el); if (!st) { st = { x: 0, y: 0, s: 1 }; magRef.current.set(el, st); }
+          st.x += (tx - st.x) * 0.18; st.y += (ty - st.y) * 0.18; st.s += (ts - st.s) * 0.18;
+          mx = st.x; my = st.y; ms = st.s;
+        }
+        const sk = skewBase * d;
+        el.style.transform = `translate(${mx.toFixed(1)}px, ${(par + bob + my).toFixed(1)}px) skewY(${sk.toFixed(2)}deg) scale(${ms.toFixed(3)})`;
       });
+      if (hotRef.current && (!anyHot || !ptr.inField)) { hotRef.current.classList.remove("hot"); hotRef.current = null; }
+      if (bigmarkRef.current) { const drift = Math.min(sy * 0.05, 54); bigmarkRef.current.style.transform = `translate(-50%, calc(-50% - ${drift.toFixed(1)}px))`; }
     };
-    const onScroll = () => { if (!ticking) { ticking = true; raf = requestAnimationFrame(update); } };
-    window.addEventListener("scroll", onScroll, { passive:true });
-    onScroll();
-    return () => { window.removeEventListener("scroll", onScroll); cancelAnimationFrame(raf); };
+    raf = requestAnimationFrame(loop);
+    const onMove = e => { pointerRef.current = { x: e.clientX, y: e.clientY, inField: !!(e.target && e.target.closest && e.target.closest(".field")) }; };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("pointermove", onMove); };
   }, [items]);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!window.matchMedia("(pointer: fine)").matches) return;
+    const el = cursorRef.current; if (!el) return;
+    let tx = -999, ty = -999, x = -999, y = -999, sc = 0.6, op = 0, show = 0, raf = 0;
+    const move = e => {
+      tx = e.clientX; ty = e.clientY;
+      const ae = document.activeElement;
+      const holder = (!(ae && ae.tagName === "INPUT") && e.target && e.target.closest) ? e.target.closest("[data-cursor]") : null;
+      show = holder ? 1 : 0;
+      const v = holder ? holder.getAttribute("data-cursor") : null;
+      setCursorLabel(prev => prev === v ? prev : v);
+    };
+    const loop = () => {
+      raf = requestAnimationFrame(loop);
+      x += (tx - x) * 0.16; y += (ty - y) * 0.16;
+      sc += ((show ? 1 : 0.6) - sc) * 0.2; op += (show - op) * 0.2;
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -150%) scale(${sc.toFixed(3)})`;
+      el.style.opacity = op.toFixed(3);
+    };
+    window.addEventListener("pointermove", move, { passive: true });
+    raf = requestAnimationFrame(loop);
+    return () => { window.removeEventListener("pointermove", move); cancelAnimationFrame(raf); };
+  }, []);
   useEffect(() => { try { localStorage.setItem("saa-board", JSON.stringify(board)); } catch {} }, [board]);
   useEffect(() => {
     if (prevBoardRef.current === null) { prevBoardRef.current = board.length; return; }
@@ -289,13 +350,14 @@ export default function Page() {
     timersRef.current.forEach(clearTimeout); timersRef.current = [];
     try { sessionStorage.setItem("maa-intro", "1"); } catch {}
     setIntro("done");
+    setWordIn(true);
     if (played) { setJustIn(true); setTimeout(() => setJustIn(false), 750); }
   };
   useEffect(() => {
     let play = true;
     try { if (sessionStorage.getItem("maa-intro")) play = false; } catch {}
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) play = false;
-    if (!play) { setIntro("done"); return; }
+    if (!play) { setIntro("done"); setWordIn(true); return; }
     setIntro("count");
     const fs = setTimeout(() => { if (introRef.current !== "done") finishIntro(false); }, 6000);
     return () => clearTimeout(fs);
@@ -343,11 +405,25 @@ export default function Page() {
   const closeBrowse = () => { if (!browseOpen) return; setBrowseShow(false); setTimeout(() => setBrowseOpen(false), 280); };
   const openSrc = () => { setSrcOpen(true); requestAnimationFrame(() => requestAnimationFrame(() => setSrcShow(true))); };
   const closeSrc = () => { if (!srcOpen) return; setSrcShow(false); setTimeout(() => setSrcOpen(false), 280); };
-  const swapTo = it => { setSel(it); setFlipped(false); setSwapN(n => n + 1); };
-  const navSel = dir => { if (!sel) return; const i = items.findIndex(x => x.id === sel.id); if (i < 0) return; const n = items[i + dir]; if (n) swapTo(n); };
-  useEffect(() => { const h = e => { if (e.key === "/" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); inputRef.current && inputRef.current.focus(); } if (e.key === "Escape") { closeSel(); closeBoard(); closeBrowse(); closeSrc(); } if (sel && document.activeElement.tagName !== "INPUT") { if (e.key === "ArrowRight") navSel(1); if (e.key === "ArrowLeft") navSel(-1); if (e.key === "f" || e.key === "F") setFlipped(f => !f); } }; window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [sel, boardOpen, browseOpen, srcOpen, items]);
+  const swapTo = (it, dir = 1) => { setTravel(dir < 0 ? "prev" : "next"); setTimeout(() => { setSel(it); setFlipped(false); setSwapN(n => n + 1); }, 110); setTimeout(() => setTravel(""), 300); };
+  const navSel = dir => { if (!sel) return; const i = items.findIndex(x => x.id === sel.id); if (i < 0) return; const n = items[i + dir]; if (n) swapTo(n, dir); };
+  const doFlip = () => { setFlipped(f => !f); setFlipGo(true); setTimeout(() => setFlipGo(false), 680); };
+  const onTilt = e => {
+    if (flipped || !ftiltRef.current) return;
+    if (window.matchMedia("(pointer: coarse)").matches || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+    const ry = Math.max(-5, Math.min(5, (px - 0.5) * 10));
+    const rx = Math.max(-5, Math.min(5, (0.5 - py) * 10));
+    ftiltRef.current.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+    ftiltRef.current.style.setProperty("--specX", (px * 100).toFixed(1) + "%");
+    ftiltRef.current.style.setProperty("--specY", (py * 100).toFixed(1) + "%");
+    ftiltRef.current.classList.add("tilting");
+  };
+  const onTiltLeave = () => { if (!ftiltRef.current) return; ftiltRef.current.style.transform = ""; ftiltRef.current.classList.remove("tilting"); };
+  useEffect(() => { const h = e => { if (e.key === "/" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); inputRef.current && inputRef.current.focus(); } if (e.key === "Escape") { closeSel(); closeBoard(); closeBrowse(); closeSrc(); } if (sel && document.activeElement.tagName !== "INPUT") { if (e.key === "ArrowRight") navSel(1); if (e.key === "ArrowLeft") navSel(-1); if (e.key === "f" || e.key === "F") doFlip(); } }; window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [sel, boardOpen, browseOpen, srcOpen, items, flipped]);
   const saved = id => board.some(b => b.id === id);
-  const toggle = it => { const was = saved(it.id); setBoard(b => was ? b.filter(x => x.id !== it.id) : [...b, it]); if (!was) { setFlashId(it.id); setTimeout(() => setFlashId(f => f === it.id ? null : f), 950); } };
+  const toggle = (it, e) => { const was = saved(it.id); setBoard(b => was ? b.filter(x => x.id !== it.id) : [...b, it]); if (!was) { setFlashId(it.id); setTimeout(() => setFlashId(f => f === it.id ? null : f), 950); if (e && e.currentTarget) { const r = e.currentTarget.getBoundingClientRect(); setBurst({ x: r.left + r.width / 2, y: r.top + r.height / 2, id: Date.now() }); setTimeout(() => setBurst(null), 540); } } };
   const go = v => { setView(v); viewRef.current = v; setPage(0); load(v, 0); window.scrollTo(0, 0); };
   const search = () => { const q = query.trim(); go(q ? { type:"query", q } : { type:"featured" }); };
   const browseTo = terms => { closeBrowse(); go({ type:"terms", terms }); };
@@ -382,10 +458,10 @@ export default function Page() {
           {sugg.map(([label, q], i) => <button key={label} className="fpill suggpill" onClick={() => { setQuery(label); go({ type:"query", q }); }}>{items[i * 7] && <img src={items[i * 7].img} alt=""/>}{label}</button>)}
         </div>
       </div>
-      <button className="fpill boardpill" onClick={openBoard}>+ Board <b>{board.length}</b></button>
+      <button className={"fpill boardpill" + (pulse ? " pop" : "")} onClick={openBoard}>+ Board <b>{board.length}</b></button>
     </div>
 
-    <div className={"bigmark" + (intro !== "done" || view.type === "query" || deep ? " hide" : "") + (browseOpen || boardOpen || sel ? " dim" : "")} aria-hidden="true"><span className="bigmark-main">Mughal</span><span className="bigmark-sub">Art Archive</span></div>
+    <div ref={bigmarkRef} className={"bigmark" + (wordIn ? " in" : "") + (intro !== "done" || view.type === "query" || deep ? " hide" : "") + (browseOpen || boardOpen || sel ? " dim" : "")} aria-hidden="true"><span className="bigmark-main">{"Mughal".split("").map((ch, i) => <span className="blw" key={i}><span className="bl" style={{ transitionDelay: (i * 60) + "ms" }}>{ch}</span></span>)}</span><span className="bigmark-sub">Art Archive</span></div>
 
     {browseOpen && (<div className={"browse" + (browseShow ? " show" : "")} role="dialog" aria-label="Browse categories">
       <div className="browsehead"><strong>Browse</strong><span className="spacer"/><button className="closebtn" onClick={closeBrowse}>Close</button></div>
@@ -401,7 +477,7 @@ export default function Page() {
       {!loading && items.length === 0 && (<div className="empty"><p>Nothing came back for that search. Try one of these:</p>{PHRASES.slice(0,3).map(([label, q]) => <button key={label} onClick={() => { setQuery(label); go({ type:"query", q }); }}>{label}</button>)}</div>)}
       <div className="field" ref={fieldRef}>
         {items.length > 0 && (<div className="tile sz-m introcard" data-depth="1"><strong>Miniature Worlds</strong><p>Small paintings, vast universes, from the courts and monasteries of South Asia.</p><p>Mughal Art Archive is a search engine for open access art. Explore copyright free images from The Met, the V&A, and other sources, spanning every century.</p><p className="srcs">Live sources: The Met · V&A · Art Institute of Chicago · Cleveland Museum of Art · Wikimedia Commons · Openverse</p></div>)}
-        {items.map((it, idx) => { const p = PATTERN[idx % PATTERN.length]; return (<div className={`tile sz-${p.s} ap-${p.a}`} key={it.id} data-depth={p.d} style={{ marginLeft: p.ml + "%" }}>
+        {items.map((it, idx) => { const p = PATTERN[idx % PATTERN.length]; return (<div className={`tile sz-${p.s} ap-${p.a}`} key={it.id} data-depth={p.d} data-cursor="View" data-bob={idx < 16 ? "1" : "0"} data-seed={idx} style={{ marginLeft: p.ml + "%" }}>
           <button className="tbtn" onClick={() => openSel(it)} aria-label={displayTitle(it)}><img src={it.img} alt={displayTitle(it)} loading="lazy" onLoad={e => e.currentTarget.classList.add("ld")} onError={e => e.currentTarget.classList.add("ld")}/></button>
         </div>); })}
       </div>
@@ -411,13 +487,16 @@ export default function Page() {
 
     <button className={"fpill srcbtn" + (justIn ? " just" : "")} onClick={openSrc}>Sources</button>
 
-    {sel && (<div className={"overlay flipover" + (selShow ? " show" : "")} onClick={closeSel}><div className="fscene" onClick={e => e.stopPropagation()}>
+    {sel && (<div className={"overlay flipover" + (selShow ? " show" : "")} onClick={closeSel}><div className={"fscene" + (flipGo ? " flipping" : "")} onClick={e => e.stopPropagation()}>
       <div className="fwrap" ref={sheetRef}>
-        <div className={"fcard" + (flipped ? " flipped" : "")} onClick={e => { if (e.target.closest("button, a")) return; setFlipped(f => !f); }}>
-          <div className="fface ffront" onTouchStart={onHandleStart} onTouchMove={onHandleMove} onTouchEnd={onHandleEnd}>
+        <div className={"ftravel" + (travel ? " travel-" + travel : "") + (flipGo ? " pulsing" : "")}><div className="fshadow"/>
+        <div className="ftilt" ref={ftiltRef} onPointerMove={onTilt} onPointerLeave={onTiltLeave}>
+        <div className={"fcard" + (flipped ? " flipped" : "")} onClick={e => { if (e.target.closest("button, a")) return; doFlip(); }}>
+          <div className="fface ffront" data-cursor="Flip" onTouchStart={onHandleStart} onTouchMove={onHandleMove} onTouchEnd={onHandleEnd}>
             <div className="fimgwrap" key={"f" + swapN}><img className="big" src={sel.full} alt={displayTitle(sel)} onLoad={e => e.currentTarget.classList.add("ld")} onError={e => e.currentTarget.classList.add("ld")}/></div>
+            <div className="spec"/>
           </div>
-          <div className="fface fback">
+          <div className="fface fback" data-cursor="Back">
             <div className="bcontent" key={"b" + swapN}>
               <div className="bhead"><img className="bthumb" src={sel.img} alt=""/><div className="btitle"><h2 className="serif">{displayTitle(sel)}</h2><p className="sub">{sel.museum} · {sel.licence}</p></div></div>
               <dl className="meta">
@@ -432,7 +511,7 @@ export default function Page() {
               </dl>
               <p className="srcnote">This work comes from {sel.museum}, fetched live from its open collection and never rehosted here.</p>
               <div className="actions">
-                <button onClick={() => toggle(sel)}>{saved(sel.id) ? "Saved" : "Save to board"}</button>
+                <button onClick={e => toggle(sel, e)}>{saved(sel.id) ? "Saved" : "Save to board"}</button>
                 {sel.pd && <a className="ghost" href={sel.full} target="_blank" rel="noreferrer" download>Download</a>}
                 <a className="ghost" href={sel.url} target="_blank" rel="noreferrer">View at {sel.museum}</a>
               </div>
@@ -441,11 +520,13 @@ export default function Page() {
             </div>
           </div>
         </div>
+        </div>
+        </div>
         {items.findIndex(x => x.id === sel.id) > 0 && <button className="fnav prev" onClick={() => navSel(-1)} aria-label="Previous work">‹</button>}
         {items.findIndex(x => x.id === sel.id) >= 0 && items.findIndex(x => x.id === sel.id) < items.length - 1 && <button className="fnav next" onClick={() => navSel(1)} aria-label="Next work">›</button>}
         <button className="fclose" onClick={closeSel} aria-label="Close">×</button>
       </div>
-      <button className="fhint" onClick={() => setFlipped(f => !f)}>{flipped ? "Flip back to the painting" : "Flip to learn more"}</button>
+      <button className="fhint" onClick={doFlip}>{flipped ? "Flip back to the painting" : "Flip to learn more"}</button>
     </div></div>)}
 
     {boardOpen && (<><div className={"overlay flat" + (boardShow ? " show" : "")} onClick={closeBoard}/><aside className={"panel" + (boardShow ? " show" : "")}>
@@ -460,6 +541,9 @@ export default function Page() {
       <p>Every image on this page is fetched live from an open collection and is never rehosted here. Sources: The Met, the V&A, the Art Institute of Chicago, the Cleveland Museum of Art, Wikimedia Commons and Openverse. Works from The Met, the Art Institute of Chicago and the Cleveland Museum of Art are CC0 and in the public domain, free for any use without permission. Wikimedia Commons and Openverse works are public domain, CC0 or CC BY, and each work carries its own licence label. Works from the V&A are shown with their museum as the source, and rights vary by object, so check the licence on the source page before reuse. Each work shows its source and licence, and a download is offered only when the work is in the public domain or CC0.</p>
       <p>The archive spans every century, from miniature painting and sculpture to photography taken this year. This project is open source under the MIT licence. Code contributions and new museum adapters are welcome.</p>
     </div></div>)}
+
+    <div ref={cursorRef} className="cursorlabel" aria-hidden="true">{cursorLabel || "View"}</div>
+    {burst && (<div className="burst" key={burst.id} style={{ left: burst.x, top: burst.y }}>{Array.from({ length: 6 }).map((_, i) => { const a = i * Math.PI / 3; return <span key={i} style={{ "--dx": (Math.cos(a) * 24).toFixed(1) + "px", "--dy": (Math.sin(a) * 24).toFixed(1) + "px" }} />; })}</div>)}
 
     {intro === "boot" && <div className="introboot"/>}
     {(intro === "count" || intro === "fade") && (<div className={"introcount" + (intro === "fade" ? " out" : "")} onClick={() => finishIntro(false)}><span>{pct}%</span></div>)}
