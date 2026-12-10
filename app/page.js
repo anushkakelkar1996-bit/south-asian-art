@@ -1,15 +1,20 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 
-const FEATQ = ["India miniature painting","India sculpture","India photograph","India poster","sari textile","India painting","Dhaka photograph","Pakistan art","India architecture","India manuscript","Bombay portrait","Sri Lanka art"];
-const PHRASES = ["Dhaka street photography","Saris in motion","Bollywood poster colour","Monsoon architecture","Indigo textiles","Studio portraits of Bombay","Peacocks in miniature","Elephants at court","Night in the bazaar","Letters in gold leaf"];
+const FEATQ = ["Indian miniature painting","Mughal miniature painting","Rajput miniature painting","Pahari miniature painting","Ragamala painting India","illustrated manuscript India","Jain manuscript painting India","Deccan miniature painting","Company school painting India","Buddhist manuscript painting Nepal"];
+const WIDEQ = ["India sculpture","India photograph","sari textile India","India architecture","Dhaka photograph","Sri Lanka art","India poster","Bombay portrait"];
+const PHRASES = ["Dhaka street photography","Saris in motion India","Bollywood poster colour","Monsoon architecture India","Indigo textiles India","Studio portraits of Bombay","Peacocks in miniature India","Elephants at court India","Delhi bazaar at night","Letters in gold leaf India"];
 const BROWSE = [
+  { g:"Start here", items:[
+    ["Miniature Worlds",["Indian miniature painting","Mughal miniature painting","Rajput miniature painting","Ragamala painting India"]],
+    ["The wide archive",["India sculpture","India photograph","sari textile India","India architecture","Dhaka photograph","Sri Lanka art"]]
+  ]},
   { g:"Motifs", items:[
     ["Hands and gestures",["mudra hand gesture India","hands miniature painting India"]],
     ["Eyes",["eye India painting","eyes goddess India art"]],
     ["Serpents",["serpent naga India","snake India art"]],
     ["Lotus and flowers",["lotus India art","flower painting India"]],
-    ["Peacocks",["peacock India","peacock miniature painting","peacock textile"]],
+    ["Peacocks",["peacock India","peacock miniature painting India","peacock textile India"]],
     ["Wheels and suns",["sun wheel India art","chakra India sculpture"]],
     ["Knots and patterns",["geometric pattern India textile","knot pattern India"]]
   ]},
@@ -61,7 +66,7 @@ async function fetchMet(q, modern, page, cap) {
   const s = await fetch(`https://collectionapi.metmuseum.org/public/collection/v1.1/search?hasImages=true&limit=${scan}&offset=${page * scan}&q=${encodeURIComponent(q)}`).then(r => r.json()).catch(() => null);
   const ids = (s && s.objectIDs || []);
   const objs = await Promise.all(ids.map(id => fetch(`https://collectionapi.metmuseum.org/public/collection/v1/objects/${id}`).then(r => r.json()).catch(() => null)));
-  return objs.filter(o => o && o.isPublicDomain && o.primaryImage).slice(0, cap).map(o => ({ id:"met"+o.objectID, title:o.title||"Untitled", maker:o.artistDisplayName||"", date:o.objectDate||"", place:o.country||o.culture||"", medium:o.medium||"", credit:o.creditLine||"", acc:o.accessionNumber||"", img:o.primaryImageSmall||o.primaryImage, full:o.primaryImage, museum:"The Met", licence:"CC0, public domain", pd:true, url:o.objectURL }));
+  return objs.filter(o => o && o.isPublicDomain && o.primaryImage).slice(0, cap).map(o => ({ id:"met"+o.objectID, title:o.title||"Untitled", maker:o.artistDisplayName||"", date:o.objectDate||"", place:[o.country,o.culture].filter(Boolean).join(", "), medium:o.medium||"", credit:o.creditLine||"", acc:o.accessionNumber||"", img:o.primaryImageSmall||o.primaryImage, full:o.primaryImage, museum:"The Met", licence:"CC0, public domain", pd:true, url:o.objectURL }));
 }
 async function fetchVA(q, modern, page, size) {
   const s = await fetch(`https://api.vam.ac.uk/v2/objects/search?images_exist=1&page_size=${size}&page=${page + 1}&q=${encodeURIComponent(q)}`).then(r => r.json()).catch(() => null);
@@ -91,14 +96,14 @@ async function fetchCommons(q, modern, page, size) {
     if (!okLic || !/jpe?g|png/i.test(ii.mime || "") || (ii.width || 0) < 800) return null;
     const title = p.title.replace(/^File:/, "").replace(/\.[a-z0-9]+$/i, "").replace(/_/g, " ");
     const pd = lic === "Public domain" || lic === "CC0";
-    return { id:"wm" + p.pageid, title, maker:stripTags(((ii.extmetadata || {}).Artist || {}).value), date:stripTags(((ii.extmetadata || {}).DateTimeOriginal || {}).value).slice(0, 10), place:"", medium:"Photograph or scan", credit:"", acc:"", img:ii.thumburl || ii.url, full:ii.url, museum:"Wikimedia Commons", licence:lic, pd, url:ii.descriptionurl };
+    return { id:"wm" + p.pageid, title, maker:stripTags(((ii.extmetadata || {}).Artist || {}).value), date:stripTags(((ii.extmetadata || {}).DateTimeOriginal || {}).value).slice(0, 10), place:"", medium:"Photograph or scan", credit:"", acc:"", desc:stripTags(((ii.extmetadata || {}).ImageDescription || {}).value).slice(0, 600), img:ii.thumburl || ii.url, full:ii.url, museum:"Wikimedia Commons", licence:lic, pd, url:ii.descriptionurl };
   }).filter(Boolean);
 }
 async function fetchOpenverse(q, modern, page, size) {
   const s = await fetch(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&license=by,cc0,pdm&page_size=${size}&page=${page + 1}`).then(r => r.ok ? r.json() : null).catch(() => null);
   return ((s && s.results) || []).filter(r => r.url && (!r.width || r.width >= 800)).map(r => {
     const lic = r.license === "cc0" ? "CC0" : r.license === "pdm" ? "Public domain" : `CC BY ${r.license_version || ""}`.trim();
-    return { id:"ov" + r.id, title:r.title || "Untitled", maker:r.creator || "", date:"", place:"", medium:"Photograph", credit:"", acc:"", img:r.thumbnail || r.url, full:r.url, museum:"Openverse", licence:lic, pd:r.license === "cc0" || r.license === "pdm", url:r.foreign_landing_url || r.url };
+    return { id:"ov" + r.id, title:r.title || "Untitled", maker:r.creator || "", date:"", place:"", medium:"Photograph", credit:"", acc:"", desc:[(r.tags || []).map(t => t.name || t).join(" "), r.foreign_landing_url || ""].join(" "), img:r.thumbnail || r.url, full:r.url, museum:"Openverse", licence:lic, pd:r.license === "cc0" || r.license === "pdm", url:r.foreign_landing_url || r.url };
   });
 }
 function interleave(lists) {
@@ -106,32 +111,68 @@ function interleave(lists) {
   while (added) { added = false; for (const l of lists) { if (i < l.length) { out.push(l[i]); added = true; } } i++; }
   return out;
 }
+const SA_STRONG = ["india","indian","pakistan","pakistani","bangladesh","bangladeshi","bengal","bengali","sri lanka","sri lankan","ceylon","lankan","nepal","nepalese","kathmandu","bhutan","bhutanese","maldives","mughal","mogul","rajput","pahari","deccan","kashmir","kashmiri","punjab","punjabi","rajasthan","rajasthani","kerala","tamil","telugu","andhra","telangana","karnataka","maharashtra","gujarat","gujarati","odisha","orissa","assam","assamese","bihar","sindh","sindhi","balochistan","himalaya","himalayan","ganges","ganga","yamuna","delhi","bombay","mumbai","calcutta","kolkata","madras","chennai","lahore","dhaka","karachi","colombo","agra","jaipur","udaipur","mysore","mysuru","hyderabad","lucknow","varanasi","benares","banaras","ajanta","ellora","khajuraho","hampi","thanjavur","tanjore","madurai","puri","amritsar","travancore","chola","gupta","maurya","mauryan","sultanate","maratha","maharaja","maharani","nawab","ganesha","ganesh","krishna","shiva","vishnu","durga","lakshmi","hanuman","jain","sikh","taj mahal","ravi varma","abanindranath","jamini roy","amrita sher-gil","sher-gil","raghubir singh","dayanita singh","homai vyarawalla","bollywood","south asia","south asian","kishangarh","kangra","basohli","mewar","marwar","bikaner","company school","east india","guru nanak","bharatanatyam","kathakali","kathak","ayurveda","ayurvedic","lanka","diwali","deepavali","goa","gandhara","mathura","malwa"];
+const SA_WEAK = ["buddha","buddhist","hindu","sari","saree","dhoti","kurta","bazaar"];
+const SA_NONSA = ["china","chinese","japan","japanese","korea","korean","tibet","tibetan","mongolia","mongolian","burma","burmese","myanmar","thailand","thai","siam","cambodia","cambodian","khmer","vietnam","vietnamese","indonesia","indonesian","javanese","balinese","java","persia","persian","iran","iranian","iraq","turkey","turkish","ottoman","egypt","egyptian","sudan","ethiopia","nigeria","morocco","greece","greek","roman empire","italy","italian","france","french","spain","spanish","portugal","portuguese","netherlands","germany","german","austria","russia","russian","england","english","scotland","scottish","ireland","irish","america","american","united states","mexico","mexican","peru","peruvian","brazil","canada","canadian","australia","australian","africa","african","europe","european","indiana","polynesia","melanesia","chengdu","beijing","shanghai","hong kong","taiwan","singapore"];
+const SA_NEG = ["native american","american indian","plains indian","indiana","new zealand"];
+const PRESS_NEG = ["press conference","press release","press photo","news photo","news conference","delegation","officials","official visit","summit meeting","signing ceremony","ambassador"];
+const termRe = t => new RegExp("\\b" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+") + "\\b", "i");
+const SA_STRONG_RE = SA_STRONG.map(termRe);
+const SA_WEAK_RE = SA_WEAK.map(termRe);
+const SA_NONSA_RE = SA_NONSA.map(termRe);
+const anyRe = (res, s) => res.some(r => r.test(s));
+function saGate(it) {
+  const hay = [it.title, it.maker, it.place, it.medium, it.desc || ""].join("  ").toLowerCase();
+  const place = (it.place || "").toLowerCase();
+  const loose = it.museum === "Wikimedia Commons" || it.museum === "Openverse";
+  if (loose && PRESS_NEG.some(t => hay.includes(t))) return false;
+  if (SA_NEG.some(t => hay.includes(t)) && !anyRe(SA_STRONG_RE, place)) return false;
+  if (anyRe(SA_STRONG_RE, hay)) return true;
+  if (anyRe(SA_WEAK_RE, hay)) return !anyRe(SA_NONSA_RE, hay);
+  return false;
+}
+function featFilter(it) {
+  if (it.museum === "Openverse") return false;
+  const title = (it.title || "").toLowerCase();
+  if (/photograph|photo print|press|news/.test(title)) return false;
+  if (it.museum === "Wikimedia Commons") {
+    const d = (it.desc || "").toLowerCase();
+    return !PRESS_NEG.some(t => (title + " " + d).includes(t));
+  }
+  const med = (it.medium || "").toLowerCase();
+  return !/photograph|gelatin|albumen|chromogenic|daguerreotype|calotype|salted paper/.test(med);
+}
+function anchorQuery(q) {
+  const s = " " + String(q || "").toLowerCase() + " ";
+  return (anyRe(SA_STRONG_RE, s) || anyRe(SA_WEAK_RE, s)) ? q : q + " India";
+}
 const dedupe = arr => arr.filter((v,i) => arr.findIndex(x => (x.title.toLowerCase().trim() + "|" + x.img) === (v.title.toLowerCase().trim() + "|" + v.img)) === i);
 const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-async function fetchQuery(q, page) {
+async function fetchQuery(q0, page) {
   const modern = false;
+  const q = anchorQuery(q0);
   const [a,b,c,d,e,f] = await Promise.all([fetchVA(q, modern, page, 30), fetchCLE(q, modern, page, 40), fetchMet(q, modern, page, 20), fetchAIC(q, modern, page, 24), fetchCommons(q, modern, page, 20), fetchOpenverse(q, modern, page, 20)]);
-  return dedupe(interleave([a,e,f,b,c,d])).slice(0, 72);
+  return dedupe(interleave([a,e,f,b,c,d])).filter(saGate).slice(0, 72);
 }
 async function fetchTerms(terms, page) {
   const lists = await Promise.all(terms.map(t => fetchQuery(t, page)));
-  return dedupe(interleave(lists)).slice(0, 72);
+  return dedupe(interleave(lists)).filter(saGate).slice(0, 72);
 }
 async function fetchFeatured(page) {
   const modern = false;
-  const lists = await Promise.all(FEATQ.map(async (q, qi) => {
+  const lists = await Promise.all(FEATQ.map(async (q0, qi) => { const q = anchorQuery(q0);
     const [b, d, a, c, e, f] = await Promise.all([
       fetchVA(q, modern, page, 15),
       fetchCLE(q, modern, page, 24),
-      qi < 3 ? fetchMet(q, modern, page, 8) : Promise.resolve([]),
+      fetchMet(q, modern, page, 8),
       fetchAIC(q, modern, page, 8),
       fetchCommons(q, modern, page, 10),
       fetchOpenverse(q, modern, page, 10)
     ]);
     return interleave([b, e, f, d, a, c]);
   }));
-  return dedupe(interleave(lists)).slice(0, 72);
+  return dedupe(interleave(lists)).filter(saGate).filter(featFilter).slice(0, 72);
 }
 
 export default function Page() {
@@ -150,7 +191,10 @@ export default function Page() {
   const [srcShow, setSrcShow] = useState(false);
   const [tryIdx, setTryIdx] = useState(0);
   const [board, setBoard] = useState(() => { try { return JSON.parse(localStorage.getItem("saa-board") || "[]"); } catch { return []; } });
-  const [sugg] = useState(() => shuffle(PHRASES).slice(0, 2));
+  const [sugg, setSugg] = useState(() => shuffle(PHRASES).slice(0, 2));
+  const [suggOut, setSuggOut] = useState(false);
+  const [pulse, setPulse] = useState(false);
+  const prevBoardRef = useRef(null);
   const inputRef = useRef(null);
   const sentinelRef = useRef(null);
   const loadingRef = useRef(false);
@@ -169,6 +213,20 @@ export default function Page() {
   useEffect(() => { load(view, 0); }, []);
   useEffect(() => { const t = setInterval(() => setTryIdx(i => i + 1), 3500); return () => clearInterval(t); }, []);
   useEffect(() => { try { localStorage.setItem("saa-board", JSON.stringify(board)); } catch {} }, [board]);
+  useEffect(() => {
+    if (prevBoardRef.current === null) { prevBoardRef.current = board.length; return; }
+    if (prevBoardRef.current !== board.length) { prevBoardRef.current = board.length; setPulse(true); const t = setTimeout(() => setPulse(false), 950); return () => clearTimeout(t); }
+  }, [board]);
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (document.hidden) return;
+      if (document.activeElement === inputRef.current) return;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      setSuggOut(true);
+      setTimeout(() => { setSugg(shuffle(PHRASES).slice(0, 2)); setSuggOut(false); }, 260);
+    }, 12000);
+    return () => clearInterval(t);
+  }, []);
 
   const openSel = it => { setSel(it); requestAnimationFrame(() => requestAnimationFrame(() => setSelShow(true))); };
   const closeSel = () => { if (!sel) return; setSelShow(false); setTimeout(() => setSel(null), 280); };
@@ -200,7 +258,7 @@ export default function Page() {
   return (<>
     <div className="floatui">
       <nav className="fpill navpill" aria-label="Archive">
-        <span className="mark">{Array.from({length:9}).map((_,i)=><i key={i}/>)}</span>
+        <span className={"mark" + (pulse ? " pulse" : "")}>{Array.from({length:9}).map((_,i)=><i key={i}/>)}</span>
         <button onClick={() => { setQuery(""); go({ type:"featured" }); }}>Explore</button>
         <button onClick={openBrowse}>Browse</button>
         <button onClick={openBoard}>Boards</button>
@@ -210,7 +268,7 @@ export default function Page() {
           <span className="chip"><span className="mark small">{Array.from({length:9}).map((_,i)=><i key={i}/>)}</span>South Asian Archive</span>
           <input ref={inputRef} value={query} onChange={e => setQuery(e.target.value)} placeholder={`Try '${PHRASES[tryIdx % PHRASES.length]}'`} aria-label="Search the archive"/>
         </form>
-        <div className="suggest">
+        <div className={"suggest" + (suggOut ? " out" : "")}>
           {sugg.map((t,i) => <button key={t} className="fpill suggpill" onClick={() => { setQuery(t); go({ type:"query", q:t }); }}>{items[i * 7] && <img src={items[i * 7].img} alt=""/>}{t}</button>)}
         </div>
       </div>
@@ -229,9 +287,9 @@ export default function Page() {
       {loading && items.length === 0 && <p className="note">Loading works from the Met, the V&A, the Art Institute of Chicago, the Cleveland Museum of Art, Wikimedia Commons and Openverse…</p>}
       {!loading && items.length === 0 && (<div className="empty"><p>Nothing came back for that search. Try one of these:</p>{PHRASES.slice(0,3).map(t => <button key={t} onClick={() => { setQuery(t); go({ type:"query", q:t }); }}>{t}</button>)}</div>)}
       <div className="grid">
-        {items.length > 0 && (<div className="introcard"><strong>South Asian Archive is a search engine for open access art.</strong><p>Explore copyright free images from The Met, the V&A, and other sources, spanning every century.</p><p className="srcs">Live sources: The Met · V&A · Art Institute of Chicago · Cleveland Museum of Art · Wikimedia Commons · Openverse</p></div>)}
+        {items.length > 0 && (<div className="introcard"><strong>Miniature Worlds</strong><p>Small paintings, vast universes, from the courts and monasteries of South Asia.</p><p>South Asian Archive is a search engine for open access art. Explore copyright free images from The Met, the V&A, and other sources, spanning every century.</p><p className="srcs">Live sources: The Met · V&A · Art Institute of Chicago · Cleveland Museum of Art · Wikimedia Commons · Openverse</p></div>)}
         {items.map(it => (<div className="card" key={it.id}>
-          <button className="imgbtn" onClick={() => openSel(it)} aria-label={it.title}><span className="img" style={{display:"block"}}><img src={it.img} alt={it.title} loading="lazy"/></span></button>
+          <button className="imgbtn" onClick={() => openSel(it)} aria-label={it.title}><span className="img" style={{display:"block"}}><img src={it.img} alt={it.title} loading="lazy" onLoad={e => e.currentTarget.classList.add("ld")} onError={e => e.currentTarget.classList.add("ld")}/></span></button>
           <span className="ctl">
             <button onClick={() => toggle(it)}>{saved(it.id) ? "Saved" : "Save"}</button>
             <button onClick={() => openSel(it)}>Open</button>
@@ -246,7 +304,7 @@ export default function Page() {
 
     {sel && (<div className={"overlay" + (selShow ? " show" : "")} onClick={closeSel}><div className="sheet" ref={sheetRef} onClick={e => e.stopPropagation()}>
       <div className="handle" onTouchStart={onHandleStart} onTouchMove={onHandleMove} onTouchEnd={onHandleEnd}><span/></div>
-      <img className="big" src={sel.full} alt={sel.title}/>
+      <img key={sel.id} className="big" src={sel.full} alt={sel.title} onLoad={e => e.currentTarget.classList.add("ld")} onError={e => e.currentTarget.classList.add("ld")}/>
       <h2>{sel.title}</h2><p className="sub">{sel.museum} · {sel.licence}</p>
       <dl className="meta">
         {sel.maker && <div><dt>Maker</dt><dd>{sel.maker}</dd></div>}
@@ -262,7 +320,7 @@ export default function Page() {
         {sel.pd && <a className="ghost" href={sel.full} target="_blank" rel="noreferrer" download>Download original</a>}
       </div>
       <h2 className="sec">More like this</h2>
-      <div className="trend">{items.filter(x => x.id !== sel.id).slice(0,5).map(it => <button key={it.id} onClick={() => openSel(it)}><img src={it.img} alt=""/>{it.title.slice(0,28)}</button>)}</div>
+      <div className="trend">{items.filter(x => x.id !== sel.id).slice(0,5).map(it => <button key={it.id} onClick={() => openSel(it)}><img src={it.img} alt="" onLoad={e => e.currentTarget.classList.add("ld")} onError={e => e.currentTarget.classList.add("ld")}/>{it.title.slice(0,28)}</button>)}</div>
     </div></div>)}
 
     {boardOpen && (<><div className={"overlay flat" + (boardShow ? " show" : "")} onClick={closeBoard}/><aside className={"panel" + (boardShow ? " show" : "")}>
