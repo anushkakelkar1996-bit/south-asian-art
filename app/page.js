@@ -3,53 +3,52 @@ import { useEffect, useRef, useState } from "react";
 
 const FEATQ = ["Indian miniature painting","Mughal miniature painting","Rajput miniature painting","Pahari miniature painting","Ragamala painting India","illustrated manuscript India","Jain manuscript painting India","Deccan miniature painting","Company school painting India","Buddhist manuscript painting Nepal"];
 const WIDEQ = ["India sculpture","India photograph","sari textile India","India architecture","Dhaka photograph","Sri Lanka art","India poster","Bombay portrait"];
-const PHRASES = ["Dhaka street photography","Saris in motion India","Bollywood poster colour","Monsoon architecture India","Indigo textiles India","Studio portraits of Bombay","Peacocks in miniature India","Elephants at court India","Delhi bazaar at night","Letters in gold leaf India"];
+const PHRASES = [["Dhaka street photography","Dhaka street photography"],["Saris in motion","sari in motion India textile"],["Bollywood poster colour","Bollywood poster colour India"],["Monsoon architecture","monsoon architecture India"],["Indigo textiles","indigo textiles India"],["Studio portraits of Bombay","Bombay studio portrait photograph"],["Peacocks in miniature","peacock miniature painting India"],["Elephants at court","elephant at court India painting"],["Delhi after dark","Delhi bazaar at night"],["Letters in gold leaf","gold leaf manuscript India calligraphy"]];
 const BROWSE = [
-  { g:"Start here", items:[
-    ["Miniature Worlds",["Indian miniature painting","Mughal miniature painting","Rajput miniature painting","Ragamala painting India"]],
-    ["The wide archive",["India sculpture","India photograph","sari textile India","India architecture","Dhaka photograph","Sri Lanka art"]]
+  { g:"Schools and courts", items:[
+    ["Mughal court",["Mughal court painting","Mughal miniature painting"]],
+    ["Rajput kingdoms",["Rajput painting","Rajput miniature painting"]],
+    ["Pahari hills",["Pahari miniature painting","Kangra painting India"]],
+    ["Deccan sultanates",["Deccan miniature painting","Deccani painting India"]],
+    ["Company school",["Company school painting India","Company painting India"]],
+    ["Jain manuscripts",["Jain manuscript painting India","Jain illustrated manuscript"]],
+    ["Pala and Nepal Buddhist",["Pala manuscript painting","Nepal Buddhist manuscript painting"]],
+    ["Mysore and Tanjore",["Mysore painting India","Tanjore painting"]]
   ]},
-  { g:"Motifs", items:[
-    ["Hands and gestures",["mudra hand gesture India","hands miniature painting India"]],
-    ["Eyes",["eye India painting","eyes goddess India art"]],
-    ["Serpents",["serpent naga India","snake India art"]],
-    ["Lotus and flowers",["lotus India art","flower painting India"]],
-    ["Peacocks",["peacock India","peacock miniature painting India","peacock textile India"]],
-    ["Wheels and suns",["sun wheel India art","chakra India sculpture"]],
-    ["Knots and patterns",["geometric pattern India textile","knot pattern India"]]
+  { g:"Stories", items:[
+    ["Ramayana",["Ramayana miniature painting India","Ramayana illustrated manuscript"]],
+    ["Mahabharata",["Mahabharata miniature painting India","Mahabharata manuscript India"]],
+    ["Krishna",["Krishna miniature painting India","Krishna Pichhwai India"]],
+    ["Shiva and the gods",["Shiva painting India","Hindu gods miniature painting India"]],
+    ["Sufi tales and Tuti-nama",["Tuti-nama manuscript","Sufi illustrated manuscript India"]],
+    ["Ragamala",["Ragamala painting India","Ragini miniature painting India"]],
+    ["Love and longing",["lovers miniature painting India","Radha Krishna painting India"]],
+    ["Epics in pictures",["Indian epic illustrated manuscript","Ramayana Mahabharata painting India"]]
   ]},
-  { g:"Creatures", items:[
-    ["Elephants",["elephant India painting","elephant sculpture India"]],
-    ["Tigers and lions",["tiger India painting","lion India sculpture"]],
-    ["Horses",["horse India painting","horse sculpture India"]],
+  { g:"The living world", items:[
+    ["Elephants",["elephant India painting","elephant at court India"]],
+    ["Horses at court",["horse court painting India","equestrian portrait miniature India"]],
     ["Birds",["bird India painting","birds miniature India"]],
-    ["Fish",["fish India art","fish painting India"]],
-    ["Mythical creatures",["mythical creature India","demon god India painting"]]
+    ["Flowers and gardens",["flower painting India","garden miniature painting India"]],
+    ["Trees",["tree painting India","banyan tree India art"]],
+    ["Rivers and monsoon",["river India painting","monsoon painting India"]],
+    ["Hunting scenes",["hunting scene miniature painting India","royal hunt painting India"]]
   ]},
-  { g:"Materials", items:[
-    ["Gold",["gold India jewellery","gold India art"]],
-    ["Ivory and bone",["ivory India carving","bone India"]],
-    ["Indigo",["indigo textile India","indigo dye India"]],
-    ["Marble and stone",["marble India sculpture","stone carving India"]],
-    ["Bronze",["bronze India sculpture","bronze deity India"]],
-    ["Silk",["silk textile India","silk sari India"]],
-    ["Paper",["paper manuscript India","paper painting India"]]
+  { g:"Materials and making", items:[
+    ["Gold leaf",["gold leaf painting India","gold manuscript India"]],
+    ["Indigo and lapis",["indigo textile India","lapis blue miniature painting India"]],
+    ["Ivory",["ivory carving India","ivory painting India"]],
+    ["Paper and palm leaf",["palm leaf manuscript India","paper manuscript India"]],
+    ["Silk",["silk textile India","silk painting India"]],
+    ["Bronze",["bronze sculpture India","bronze deity India"]]
   ]},
-  { g:"Colours and moods", items:[
-    ["Deep blue",["blue India painting","blue pottery India"]],
-    ["Red and gold",["red gold India textile","red miniature painting India"]],
-    ["Night",["night India painting","night scene India photograph"]],
-    ["Gardens",["garden India miniature painting","garden India art"]],
-    ["Monsoon",["monsoon India painting","rain India photograph"]],
-    ["Celebrations",["festival celebration India","wedding celebration India"]]
-  ]},
-  { g:"Forms", items:[
-    ["Miniature worlds",["miniature painting India","miniature world India"]],
-    ["Maps and diagrams",["map India","diagram India manuscript"]],
-    ["Letters and scripts",["calligraphy India manuscript","script letters India"]],
+  { g:"Beyond miniatures", items:[
+    ["Textiles and saris",["sari textile India","Indian textile weaving"]],
+    ["Sculpture in stone and bronze",["stone sculpture India","bronze sculpture India"]],
     ["Jewellery",["jewellery India","gold jewelry India"]],
-    ["Masks",["mask India","mask South Asia"]],
-    ["Photographs of streets",["street photograph India","street scene India photograph"]]
+    ["Architecture",["temple architecture India","architecture India photograph"]],
+    ["Posters and bazaar art",["India poster","bazaar art India print"]],
+    ["Photographs of old India",["old photograph India","19th century India photograph"]]
   ]},
   { g:"Eras", items:[
     ["Ancient",["ancient India sculpture","ancient India art"]],
@@ -148,6 +147,13 @@ function anchorQuery(q) {
 }
 const dedupe = arr => arr.filter((v,i) => arr.findIndex(x => (x.title.toLowerCase().trim() + "|" + x.img) === (v.title.toLowerCase().trim() + "|" + v.img)) === i);
 const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function displayTitle(it) {
+  const t = (it.title || "").trim();
+  if (t && !/^untitled$/i.test(t)) return t;
+  const type = (it.medium || "").split(/[,;(]/)[0].trim();
+  const parts = [type ? type.charAt(0).toUpperCase() + type.slice(1) : "Painting", it.place || "", it.date || ""].filter(Boolean);
+  return parts.length > 1 ? parts.join(", ") : "Work, " + it.museum;
+}
 
 async function fetchQuery(q0, page) {
   const modern = false;
@@ -194,6 +200,18 @@ export default function Page() {
   const [sugg, setSugg] = useState(() => shuffle(PHRASES).slice(0, 2));
   const [suggOut, setSuggOut] = useState(false);
   const [pulse, setPulse] = useState(false);
+  const [flashId, setFlashId] = useState(null);
+  const [typing, setTyping] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [firstIn, setFirstIn] = useState(true);
+  const [swapN, setSwapN] = useState(0);
+  const [intro, setIntro] = useState("boot");
+  const [pct, setPct] = useState(0);
+  const [wordOut, setWordOut] = useState(false);
+  const [justIn, setJustIn] = useState(false);
+  const readyRef = useRef({ settled:false, frac:0 });
+  const introRef = useRef("boot");
+  const timersRef = useRef([]);
   const prevBoardRef = useRef(null);
   const inputRef = useRef(null);
   const sentinelRef = useRef(null);
@@ -203,15 +221,24 @@ export default function Page() {
   const sheetRef = useRef(null);
   const dragRef = useRef(null);
   viewRef.current = view;
+  introRef.current = intro;
 
   async function fetchView(v, p) {
     if (v.type === "featured") return fetchFeatured(p);
     if (v.type === "terms") return fetchTerms(v.terms, p);
     return fetchQuery(v.q, p);
   }
-  async function load(v, p) { setLoading(true); loadingRef.current = true; const r = await fetchView(v, p); setItems(shuffle(r)); setLoading(false); loadingRef.current = false; }
+  async function load(v, p) { setLoading(true); loadingRef.current = true; const r = await fetchView(v, p); setItems(shuffle(r)); setLoading(false); loadingRef.current = false;
+    if (!readyRef.current.settled) {
+      readyRef.current.settled = true;
+      if (!r.length) { readyRef.current.frac = 1; }
+      else { const first = r.slice(0, 12); let done = 0; first.forEach(it => { const im = new Image(); const fin = () => { done++; readyRef.current.frac = done / first.length; }; im.onload = fin; im.onerror = fin; im.src = it.img; }); }
+    }
+  }
   useEffect(() => { load(view, 0); }, []);
   useEffect(() => { const t = setInterval(() => setTryIdx(i => i + 1), 3500); return () => clearInterval(t); }, []);
+  useEffect(() => { const h = () => setScrolled(window.scrollY > 400); h(); window.addEventListener("scroll", h, { passive:true }); return () => window.removeEventListener("scroll", h); }, []);
+  useEffect(() => { if (items.length > 0 && firstIn) { const t = setTimeout(() => setFirstIn(false), 1500); return () => clearTimeout(t); } }, [items, firstIn]);
   useEffect(() => { try { localStorage.setItem("saa-board", JSON.stringify(board)); } catch {} }, [board]);
   useEffect(() => {
     if (prevBoardRef.current === null) { prevBoardRef.current = board.length; return; }
@@ -228,6 +255,58 @@ export default function Page() {
     return () => clearInterval(t);
   }, []);
 
+  const later = (fn, ms) => { const t = setTimeout(fn, ms); timersRef.current.push(t); return t; };
+  const finishIntro = played => {
+    timersRef.current.forEach(clearTimeout); timersRef.current = [];
+    try { sessionStorage.setItem("maa-intro", "1"); } catch {}
+    setIntro("done");
+    if (played) { setJustIn(true); setTimeout(() => setJustIn(false), 750); }
+  };
+  useEffect(() => {
+    let play = true;
+    try { if (sessionStorage.getItem("maa-intro")) play = false; } catch {}
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) play = false;
+    if (!play) { setIntro("done"); return; }
+    setFirstIn(false);
+    setIntro("count");
+    const fs = setTimeout(() => { if (introRef.current !== "done") finishIntro(false); }, 6000);
+    return () => clearTimeout(fs);
+  }, []);
+  useEffect(() => {
+    if (intro === "done" || intro === "boot") return;
+    document.body.style.overflow = "hidden";
+    const key = () => finishIntro(false);
+    window.addEventListener("keydown", key);
+    return () => { window.removeEventListener("keydown", key); document.body.style.overflow = ""; };
+  }, [intro]);
+  useEffect(() => {
+    if (intro !== "count") return;
+    const t0 = Date.now();
+    const iv = setInterval(() => {
+      const el = Date.now() - t0;
+      const r = readyRef.current;
+      const frac = el > 2600 ? 1 : r.frac;
+      let target = r.settled ? Math.round(60 + 40 * frac) : 90;
+      if (!(r.settled && frac >= 1 && el >= 900)) target = Math.min(target, 96);
+      setPct(p => {
+        if (p >= target) return p;
+        return Math.min(target, p + Math.floor(2 + Math.random() * 9));
+      });
+    }, 90);
+    return () => clearInterval(iv);
+  }, [intro]);
+  useEffect(() => {
+    if (intro !== "count" || pct < 100) return;
+    later(() => setIntro("fade"), 240);
+    later(() => setIntro("globe"), 430);
+    later(() => setIntro("zoom"), 920);
+  }, [pct, intro]);
+  useEffect(() => {
+    if (intro !== "zoom") return;
+    later(() => setWordOut(true), 1020);
+    later(() => finishIntro(true), 1470);
+  }, [intro]);
+
   const openSel = it => { setSel(it); requestAnimationFrame(() => requestAnimationFrame(() => setSelShow(true))); };
   const closeSel = () => { if (!sel) return; setSelShow(false); setTimeout(() => setSel(null), 280); };
   const openBoard = () => { setBoardOpen(true); requestAnimationFrame(() => requestAnimationFrame(() => setBoardShow(true))); };
@@ -236,9 +315,11 @@ export default function Page() {
   const closeBrowse = () => { if (!browseOpen) return; setBrowseShow(false); setTimeout(() => setBrowseOpen(false), 280); };
   const openSrc = () => { setSrcOpen(true); requestAnimationFrame(() => requestAnimationFrame(() => setSrcShow(true))); };
   const closeSrc = () => { if (!srcOpen) return; setSrcShow(false); setTimeout(() => setSrcOpen(false), 280); };
-  useEffect(() => { const h = e => { if (e.key === "/" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); inputRef.current && inputRef.current.focus(); } if (e.key === "Escape") { closeSel(); closeBoard(); closeBrowse(); closeSrc(); } }; window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [sel, boardOpen, browseOpen, srcOpen]);
+  const swapTo = it => { setSel(it); setSwapN(n => n + 1); };
+  const navSel = dir => { if (!sel) return; const i = items.findIndex(x => x.id === sel.id); const n = items[i + dir]; if (n) swapTo(n); };
+  useEffect(() => { const h = e => { if (e.key === "/" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); inputRef.current && inputRef.current.focus(); } if (e.key === "Escape") { closeSel(); closeBoard(); closeBrowse(); closeSrc(); } if (sel && document.activeElement.tagName !== "INPUT") { if (e.key === "ArrowRight") navSel(1); if (e.key === "ArrowLeft") navSel(-1); } }; window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [sel, boardOpen, browseOpen, srcOpen, items]);
   const saved = id => board.some(b => b.id === id);
-  const toggle = it => setBoard(b => saved(it.id) ? b.filter(x => x.id !== it.id) : [...b, it]);
+  const toggle = it => { const was = saved(it.id); setBoard(b => was ? b.filter(x => x.id !== it.id) : [...b, it]); if (!was) { setFlashId(it.id); setTimeout(() => setFlashId(f => f === it.id ? null : f), 950); } };
   const go = v => { setView(v); viewRef.current = v; setPage(0); load(v, 0); window.scrollTo(0, 0); };
   const search = () => { const q = query.trim(); go(q ? { type:"query", q } : { type:"featured" }); };
   const browseTo = terms => { closeBrowse(); go({ type:"terms", terms }); };
@@ -255,8 +336,9 @@ export default function Page() {
   const onHandleMove = e => { if (!dragRef.current || !sheetRef.current) return; const dy = Math.max(0, e.touches[0].clientY - dragRef.current.y); dragRef.current.dy = dy; sheetRef.current.style.transition = "none"; sheetRef.current.style.transform = `translateY(${dy}px)`; };
   const onHandleEnd = () => { if (!dragRef.current || !sheetRef.current) return; const dy = dragRef.current.dy; sheetRef.current.style.transition = ""; sheetRef.current.style.transform = ""; dragRef.current = null; if (dy > 96) closeSel(); };
 
+  const rwrapCls = "rwrap" + (intro === "fade" || intro === "globe" ? " globe" : intro === "zoom" ? " zoom" : "");
   return (<>
-    <div className="floatui">
+    <div className={"floatui" + (scrolled ? " scrolled" : "") + (justIn ? " just" : "")}>
       <nav className="fpill navpill" aria-label="Archive">
         <span className={"mark" + (pulse ? " pulse" : "")}>{Array.from({length:9}).map((_,i)=><i key={i}/>)}</span>
         <button onClick={() => { setQuery(""); go({ type:"featured" }); }}>Explore</button>
@@ -265,11 +347,11 @@ export default function Page() {
       </nav>
       <div className="centre">
         <form className="fpill searchpill" onSubmit={e => { e.preventDefault(); search(); }}>
-          <span className="chip"><span className="mark small">{Array.from({length:9}).map((_,i)=><i key={i}/>)}</span>South Asian Archive</span>
-          <input ref={inputRef} value={query} onChange={e => setQuery(e.target.value)} placeholder={`Try '${PHRASES[tryIdx % PHRASES.length]}'`} aria-label="Search the archive"/>
+          <span className="chip"><span className="mark small">{Array.from({length:9}).map((_,i)=><i key={i}/>)}</span>Mughal Art Archive</span>
+          <input ref={inputRef} value={query} onChange={e => setQuery(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} placeholder={`Try '${PHRASES[tryIdx % PHRASES.length][0]}'`} aria-label="Search the archive"/>
         </form>
-        <div className={"suggest" + (suggOut ? " out" : "")}>
-          {sugg.map((t,i) => <button key={t} className="fpill suggpill" onClick={() => { setQuery(t); go({ type:"query", q:t }); }}>{items[i * 7] && <img src={items[i * 7].img} alt=""/>}{t}</button>)}
+        <div className={"suggest" + (suggOut ? " out" : "") + ((typing || query) ? " hide" : "")}>
+          {sugg.map(([label, q], i) => <button key={label} className="fpill suggpill" onClick={() => { setQuery(label); go({ type:"query", q }); }}>{items[i * 7] && <img src={items[i * 7].img} alt=""/>}{label}</button>)}
         </div>
       </div>
       <button className="fpill boardpill" onClick={openBoard}>+ Board <b>{board.length}</b></button>
@@ -277,21 +359,22 @@ export default function Page() {
 
     {browseOpen && (<div className={"browse" + (browseShow ? " show" : "")} role="dialog" aria-label="Browse categories">
       <div className="browsehead"><strong>Browse</strong><span className="spacer"/><button className="closebtn" onClick={closeBrowse}>Close</button></div>
-      {BROWSE.map(gr => (<div key={gr.g} className="bgroup">
+      {BROWSE.map((gr, gi) => (<div key={gr.g} className="bgroup" style={{"--gi": gi}}>
         <h3>{gr.g}</h3>
         <div className="bpills">{gr.items.map(([label, terms]) => <button key={label} onClick={() => browseTo(terms)}>{label}</button>)}</div>
       </div>))}
     </div>)}
 
+    <div className={rwrapCls}>
     <main className="river">
       {loading && items.length === 0 && <p className="note">Loading works from the Met, the V&A, the Art Institute of Chicago, the Cleveland Museum of Art, Wikimedia Commons and Openverse…</p>}
-      {!loading && items.length === 0 && (<div className="empty"><p>Nothing came back for that search. Try one of these:</p>{PHRASES.slice(0,3).map(t => <button key={t} onClick={() => { setQuery(t); go({ type:"query", q:t }); }}>{t}</button>)}</div>)}
-      <div className="grid">
-        {items.length > 0 && (<div className="introcard"><strong>Miniature Worlds</strong><p>Small paintings, vast universes, from the courts and monasteries of South Asia.</p><p>South Asian Archive is a search engine for open access art. Explore copyright free images from The Met, the V&A, and other sources, spanning every century.</p><p className="srcs">Live sources: The Met · V&A · Art Institute of Chicago · Cleveland Museum of Art · Wikimedia Commons · Openverse</p></div>)}
-        {items.map(it => (<div className="card" key={it.id}>
-          <button className="imgbtn" onClick={() => openSel(it)} aria-label={it.title}><span className="img" style={{display:"block"}}><img src={it.img} alt={it.title} loading="lazy" onLoad={e => e.currentTarget.classList.add("ld")} onError={e => e.currentTarget.classList.add("ld")}/></span></button>
+      {!loading && items.length === 0 && (<div className="empty"><p>Nothing came back for that search. Try one of these:</p>{PHRASES.slice(0,3).map(([label, q]) => <button key={label} onClick={() => { setQuery(label); go({ type:"query", q }); }}>{label}</button>)}</div>)}
+      <div className={"grid" + (firstIn ? " first" : "")}>
+        {items.length > 0 && (<div className="introcard"><strong>Miniature Worlds</strong><p>Small paintings, vast universes, from the courts and monasteries of South Asia.</p><p>Mughal Art Archive is a search engine for open access art. Explore copyright free images from The Met, the V&A, and other sources, spanning every century.</p><p className="srcs">Live sources: The Met · V&A · Art Institute of Chicago · Cleveland Museum of Art · Wikimedia Commons · Openverse</p></div>)}
+        {items.map((it, idx) => (<div className="card" key={it.id} style={{"--i": Math.min(idx, 24)}}>
+          <button className="imgbtn" onClick={() => openSel(it)} aria-label={displayTitle(it)}><span className="img" style={{display:"block"}}><img src={it.img} alt={displayTitle(it)} loading="lazy" onLoad={e => e.currentTarget.classList.add("ld")} onError={e => e.currentTarget.classList.add("ld")}/></span></button>
           <span className="ctl">
-            <button onClick={() => toggle(it)}>{saved(it.id) ? "Saved" : "Save"}</button>
+            <button className={flashId === it.id ? "savedflash" : ""} onClick={() => toggle(it)}>{flashId === it.id || saved(it.id) ? "Saved" : "Save"}</button>
             <button onClick={() => openSel(it)}>Open</button>
             {it.pd && <a href={it.full} target="_blank" rel="noreferrer" download>Download</a>}
           </span>
@@ -299,34 +382,41 @@ export default function Page() {
       </div>
       {items.length > 0 && <><p className="count">{items.length} works shown{loading ? " · loading more…" : ""}</p><div ref={sentinelRef} className="sentinel"/></>}
     </main>
+    </div>
 
-    <button className="fpill srcbtn" onClick={openSrc}>Sources</button>
+    <button className={"fpill srcbtn" + (justIn ? " just" : "")} onClick={openSrc}>Sources</button>
 
     {sel && (<div className={"overlay" + (selShow ? " show" : "")} onClick={closeSel}><div className="sheet" ref={sheetRef} onClick={e => e.stopPropagation()}>
       <div className="handle" onTouchStart={onHandleStart} onTouchMove={onHandleMove} onTouchEnd={onHandleEnd}><span/></div>
-      <img key={sel.id} className="big" src={sel.full} alt={sel.title} onLoad={e => e.currentTarget.classList.add("ld")} onError={e => e.currentTarget.classList.add("ld")}/>
-      <h2>{sel.title}</h2><p className="sub">{sel.museum} · {sel.licence}</p>
-      <dl className="meta">
-        {sel.maker && <div><dt>Maker</dt><dd>{sel.maker}</dd></div>}
-        {sel.date && <div><dt>Date</dt><dd>{sel.date}</dd></div>}
-        {sel.place && <div><dt>Place</dt><dd>{sel.place}</dd></div>}
-        {sel.medium && <div><dt>Medium</dt><dd>{sel.medium}</dd></div>}
-        {sel.credit && <div><dt>Credit line</dt><dd>{sel.credit}</dd></div>}
-        {sel.acc && <div><dt>Accession number</dt><dd>{sel.acc}</dd></div>}
-      </dl>
-      <div className="actions">
-        <button onClick={() => toggle(sel)}>{saved(sel.id) ? "Saved to board" : "Save to board"}</button>
-        <a className="ghost" href={sel.url} target="_blank" rel="noreferrer">View at {sel.museum}</a>
-        {sel.pd && <a className="ghost" href={sel.full} target="_blank" rel="noreferrer" download>Download original</a>}
+      <div className="stage" key={"s" + swapN}>
+        <img className="big" src={sel.full} alt={displayTitle(sel)} onLoad={e => e.currentTarget.classList.add("ld")} onError={e => e.currentTarget.classList.add("ld")}/>
+        {items.findIndex(x => x.id === sel.id) > 0 && <button className="stagenav prev" onClick={() => navSel(-1)} aria-label="Previous work">‹</button>}
+        {items.findIndex(x => x.id === sel.id) < items.length - 1 && <button className="stagenav next" onClick={() => navSel(1)} aria-label="Next work">›</button>}
       </div>
-      <h2 className="sec">More like this</h2>
-      <div className="trend">{items.filter(x => x.id !== sel.id).slice(0,5).map(it => <button key={it.id} onClick={() => openSel(it)}><img src={it.img} alt="" onLoad={e => e.currentTarget.classList.add("ld")} onError={e => e.currentTarget.classList.add("ld")}/>{it.title.slice(0,28)}</button>)}</div>
+      <div className="details" key={"d" + swapN}>
+        <h2 className="serif">{displayTitle(sel)}</h2><p className="sub">{sel.museum} · {sel.licence}</p>
+        <dl className="meta">
+          {sel.maker && <div><dt>Maker</dt><dd>{sel.maker}</dd></div>}
+          {sel.date && <div><dt>Date</dt><dd>{sel.date}</dd></div>}
+          {sel.place && <div><dt>Place</dt><dd>{sel.place}</dd></div>}
+          {sel.medium && <div><dt>Medium</dt><dd>{sel.medium}</dd></div>}
+          {sel.credit && <div><dt>Credit line</dt><dd>{sel.credit}</dd></div>}
+          {sel.acc && <div><dt>Accession number</dt><dd>{sel.acc}</dd></div>}
+        </dl>
+        <div className="actions">
+          <button onClick={() => toggle(sel)}>{saved(sel.id) ? "Saved" : "Save"}</button>
+          <a className="ghost" href={sel.url} target="_blank" rel="noreferrer">View at {sel.museum}</a>
+          {sel.pd && <a className="ghost" href={sel.full} target="_blank" rel="noreferrer" download>Download</a>}
+        </div>
+        <h2 className="sec">More like this</h2>
+        <div className="mlt">{items.filter(x => x.id !== sel.id).slice(0,8).map(it => <button key={it.id} onClick={() => swapTo(it)} aria-label={displayTitle(it)}><img src={it.img} alt="" loading="lazy" onLoad={e => e.currentTarget.classList.add("ld")} onError={e => e.currentTarget.classList.add("ld")}/></button>)}</div>
+      </div>
     </div></div>)}
 
     {boardOpen && (<><div className={"overlay flat" + (boardShow ? " show" : "")} onClick={closeBoard}/><aside className={"panel" + (boardShow ? " show" : "")}>
       <div className="row1"><strong>Your board</strong><span className="spacer"/><button className="closebtn" onClick={closeBoard}>Close</button></div>
       {board.length === 0 && <p className="sub" style={{marginTop:16}}>Nothing saved yet. Open a work and save it to start a board.</p>}
-      {board.map(it => (<div className="item" key={it.id}><img src={it.img} alt=""/><span style={{flex:1}}>{it.title}<br/><small style={{color:"#9a9a9a"}}>{it.museum}</small></span><button onClick={() => toggle(it)}>Remove</button></div>))}
+      {board.map(it => (<div className="item" key={it.id}><img src={it.img} alt=""/><span className="serif" style={{flex:1}}>{displayTitle(it)}<br/><small style={{color:"#9a9a9a"}}>{it.museum}</small></span><button onClick={() => toggle(it)}>Remove</button></div>))}
       {board.length > 0 && <button className="loadmore" onClick={() => setBoard([])}>Clear all</button>}
     </aside></>)}
 
@@ -335,5 +425,13 @@ export default function Page() {
       <p>Every image on this page is fetched live from an open collection and is never rehosted here. Sources: The Met, the V&A, the Art Institute of Chicago, the Cleveland Museum of Art, Wikimedia Commons and Openverse. Works from The Met, the Art Institute of Chicago and the Cleveland Museum of Art are CC0 and in the public domain, free for any use without permission. Wikimedia Commons and Openverse works are public domain, CC0 or CC BY, and each work carries its own licence label. Works from the V&A are shown with their museum as the source, and rights vary by object, so check the licence on the source page before reuse. Each work shows its source and licence, and a download is offered only when the work is in the public domain or CC0.</p>
       <p>The archive spans every century, from miniature painting and sculpture to photography taken this year. This project is open source under the MIT licence. Code contributions and new museum adapters are welcome.</p>
     </div></div>)}
+
+    {intro === "boot" && <div className="introboot"/>}
+    {(intro === "count" || intro === "fade") && (<div className={"introcount" + (intro === "fade" ? " out" : "")} onClick={() => finishIntro(false)}><span>{pct}%</span></div>)}
+    {(intro === "fade" || intro === "globe" || intro === "zoom") && (<>
+      <div className={"hole" + (intro === "zoom" ? " zoom" : "")}/>
+      <div className="skiplayer" onClick={() => finishIntro(false)}/>
+      <div className={"wordmark" + (wordOut ? " out" : "")}><span className="mark">{Array.from({length:9}).map((_,i)=><i key={i}/>)}</span>Mughal Art Archive</div>
+    </>)}
   </>);
 }
