@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const FEATQ = ["Indian miniature painting","Mughal miniature painting","Rajput miniature painting","Pahari miniature painting","Ragamala painting India","illustrated manuscript India","Jain manuscript painting India","Deccan miniature painting","Company school painting India","Buddhist manuscript painting Nepal"];
 const WIDEQ = ["India sculpture","India photograph","sari textile India","India architecture","Dhaka photograph","Sri Lanka art","India poster","Bombay portrait"];
@@ -145,12 +145,69 @@ function anchorQuery(q) {
   const s = " " + String(q || "").toLowerCase() + " ";
   return (anyRe(SA_STRONG_RE, s) || anyRe(SA_WEAK_RE, s)) ? q : q + " India";
 }
-const PATTERN = [
-  { s:"s", a:"b", ml:0, d:0.92 }, { s:"m", a:"a", ml:4, d:1 }, { s:"l", a:"a", ml:9, d:1.08 },
-  { s:"s", a:"e", ml:2, d:1 }, { s:"m", a:"c", ml:6, d:0.92 }, { s:"s", a:"a", ml:0, d:1.08 },
-  { s:"m", a:"b", ml:5, d:1 }, { s:"s", a:"c", ml:3, d:0.92 }, { s:"m", a:"d", ml:7, d:1.08 },
-  { s:"s", a:"b", ml:1, d:1 }, { s:"m", a:"e", ml:4, d:0.92 }, { s:"s", a:"a", ml:6, d:1 }
-];
+function mulberry32(a) { return function() { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const ASPECTS = [0.8, 1, 0.75, 1.25, 1.3333];
+function placeBatch(count, seed, W, opts) {
+  const o = opts || {};
+  const first = !!o.first, density = o.density || 1, vh = o.vh || 900;
+  const rng = mulberry32((Math.abs(seed) % 2147483646) + 1);
+  const colW = W / 12;
+  const topOff = first ? 116 : 10;
+  const colH = new Array(12).fill(topOff);
+  if (first && o.cardCols) for (let c = 0; c < Math.min(12, o.cardCols); c++) colH[c] = topOff + (o.cardH || 440);
+  const entries = [];
+  const nL = count >= 16 ? 1 : 0;
+  const nM = Math.min(count - nL, Math.round(count * 0.34));
+  for (let i = 0; i < count; i++) {
+    const cls = i < nL ? "l" : (i < nL + nM ? "m" : "s");
+    const span = cls === "l" ? 4 + Math.floor(rng() * 2) : cls === "m" ? 3 + (rng() < 0.35 ? 1 : 0) : 2 + Math.floor(rng() * 2);
+    entries.push({ cls, span, asp: ASPECTS[Math.floor(rng() * ASPECTS.length)] });
+  }
+  for (let i = entries.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const tmp = entries[i]; entries[i] = entries[j]; entries[j] = tmp; }
+  const slots = new Array(count).fill(null);
+  const used = new Array(count).fill(false);
+  const colMax = (s, span) => { let m = 0; for (let c = s; c < Math.min(12, s + span); c++) m = Math.max(m, colH[c]); return m; };
+  const put = (idx, startCol, y) => {
+    const e = entries[idx];
+    const w = e.span * colW, h = w / e.asp;
+    let x = startCol * colW + (rng() - 0.5) * colW * 0.5;
+    if (startCol <= 1 && rng() < 0.4) x -= rng() * 0.3 * w;
+    if (startCol + e.span >= 11 && rng() < 0.4) x += rng() * 0.3 * w;
+    x = Math.max(-0.3 * w, Math.min(x, W - 0.7 * w));
+    slots[idx] = { x, y, w, h, asp: e.asp, depth: rng() < 0.5 ? 0.94 : 1.06 };
+    for (let c = startCol; c < Math.min(12, startCol + e.span); c++) colH[c] = Math.max(colH[c], y + h);
+    used[idx] = true;
+  };
+  const pack = (idx, c0, c1, minY) => {
+    const e = entries[idx];
+    const lo = c0 || 0, hi = Math.min(12, c1 === undefined ? 12 : c1);
+    let best = lo, bestScore = Infinity;
+    for (let s = lo; s <= hi - e.span; s++) { const sc = colMax(s, e.span) + rng() * 70 * density; if (sc < bestScore) { bestScore = sc; best = s; } }
+    let y = colMax(best, e.span) + rng() * 44 * density - (rng() < 0.16 ? rng() * 16 : 0);
+    if (minY !== undefined && minY !== null) y = Math.max(y, minY);
+    put(idx, best, y);
+  };
+  const freeIdx = exclude => { const cands = []; for (let i = 0; i < count; i++) if (!used[i] && i !== exclude) cands.push(i); return cands.length ? cands[Math.floor(rng() * cands.length)] : -1; };
+  if (first && count > 0) {
+    const heroIdx = entries.findIndex(e => e.cls === "l");
+    const zones = [[(o.cardCols || 0) + (o.cardCols ? 1 : 0), (o.cardCols || 0) + 3], [5, 7], [9, 11]];
+    zones.forEach(z => {
+      const i = freeIdx(heroIdx); if (i < 0) return;
+      const e = entries[i];
+      const sc = Math.min(Math.max(z[0], 0), 12 - e.span);
+      put(i, Math.max(0, sc), topOff + rng() * 26);
+    });
+    if (heroIdx >= 0) { const e = entries[heroIdx]; put(heroIdx, Math.min(4 + Math.floor(rng() * 3), 12 - e.span), topOff + vh * 0.05 + rng() * vh * 0.10); }
+    const lf = freeIdx(heroIdx); if (lf >= 0) pack(lf, 0, 3, topOff + vh * 0.30 + rng() * vh * 0.10);
+    const rf = freeIdx(heroIdx); if (rf >= 0) pack(rf, 9, 12, topOff + vh * 0.28 + rng() * vh * 0.10);
+    const bf = freeIdx(heroIdx); if (bf >= 0) pack(bf, 4, 8, topOff + vh * 0.60 + rng() * vh * 0.08);
+  }
+  for (let i = 0; i < count; i++) if (!used[i]) pack(i);
+  let height = topOff + 40;
+  for (let c = 0; c < 12; c++) height = Math.max(height, colH[c]);
+  return { slots, height: height + 36 };
+}
+
 const dedupe = arr => arr.filter((v,i) => arr.findIndex(x => (x.title.toLowerCase().trim() + "|" + x.img) === (v.title.toLowerCase().trim() + "|" + v.img)) === i);
 const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function displayTitle(it) {
@@ -221,6 +278,8 @@ export default function Page() {
   const [travel, setTravel] = useState("");
   const [flipGo, setFlipGo] = useState(false);
   const [cursorLabel, setCursorLabel] = useState(null);
+  const [layoutSeed, setLayoutSeed] = useState(() => Math.floor(Math.random() * 1000000));
+  const [dims, setDims] = useState({ w: 0, h: 0 });
   const cursorRef = useRef(null);
   const bigmarkRef = useRef(null);
   const ftiltRef = useRef(null);
@@ -262,74 +321,84 @@ export default function Page() {
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const fine = window.matchMedia("(pointer: fine)").matches;
-    let raf = 0, lastY = window.scrollY, vel = 0;
-    const loop = () => {
+    let raf = 0, running = false;
+    let driftCur = 0;
+    const cur = { tx: -999, ty: -999, x: -999, y: -999, sc: 0.6, op: 0, show: 0 };
+    const wake = () => { if (!running && !document.hidden) { running = true; raf = requestAnimationFrame(loop); } };
+    const onMove = e => {
+      pointerRef.current = { x: e.clientX, y: e.clientY, inField: !!(e.target && e.target.closest && e.target.closest(".field")) };
+      if (fine) {
+        cur.tx = e.clientX; cur.ty = e.clientY;
+        const ae = document.activeElement;
+        const holder = (!(ae && ae.tagName === "INPUT") && e.target && e.target.closest) ? e.target.closest("[data-cursor]") : null;
+        cur.show = holder ? 1 : 0;
+        const v = holder ? holder.getAttribute("data-cursor") : null;
+        setCursorLabel(prev => prev === v ? prev : v);
+      }
+      wake();
+    };
+    const onWake = () => wake();
+    const onVis = () => { if (document.hidden) { running = false; cancelAnimationFrame(raf); } else wake(); };
+    function loop() {
+      if (!running) return;
       raf = requestAnimationFrame(loop);
-      if (document.hidden || introRef.current !== "done" || openRef.current || !fieldRef.current) return;
+      let cursorActive = false;
+      if (fine && cursorRef.current) {
+        cur.x += (cur.tx - cur.x) * 0.16; cur.y += (cur.ty - cur.y) * 0.16;
+        cur.sc += ((cur.show ? 1 : 0.6) - cur.sc) * 0.2; cur.op += (cur.show - cur.op) * 0.2;
+        cursorRef.current.style.transform = `translate(${cur.x.toFixed(1)}px, ${cur.y.toFixed(1)}px) translate(-50%, -150%) scale(${cur.sc.toFixed(3)})`;
+        cursorRef.current.style.opacity = cur.op.toFixed(3);
+        cursorActive = cur.show === 1 || cur.op > 0.02;
+      }
+      if (document.hidden || introRef.current !== "done" || openRef.current || !fieldRef.current) {
+        if (!cursorActive) { running = false; cancelAnimationFrame(raf); }
+        return;
+      }
       const vh = window.innerHeight;
       const sy = window.scrollY;
-      const dv = sy - lastY; lastY = sy;
-      vel = dv !== 0 ? vel * 0.75 + dv * 0.25 : vel * 0.88;
-      const skewBase = Math.max(-2.5, Math.min(2.5, vel * 0.2));
+      const fr = fieldRef.current.getBoundingClientRect();
       const t = performance.now() / 1000;
       const ptr = pointerRef.current;
-      let anyHot = false;
+      let anyVisible = false, settling = false, anyHot = false;
       fieldRef.current.querySelectorAll(".tile").forEach(el => {
         if (el.classList.contains("introcard")) return;
+        const y = parseFloat(el.dataset.py || "0"), h = parseFloat(el.dataset.ph || "0"), x = parseFloat(el.dataset.px || "0"), w = parseFloat(el.dataset.pw || "0");
+        const top = fr.top + y, left = fr.left + x;
+        let st = magRef.current.get(el);
+        if (top + h < -220 || top > vh + 220) { if (el.style.transform) el.style.transform = ""; if (st) { st.x = 0; st.y = 0; st.s = 1; st.p = 0; } return; }
+        anyVisible = true;
+        if (!st) { st = { x: 0, y: 0, s: 1, p: 0 }; magRef.current.set(el, st); }
         const d = parseFloat(el.dataset.depth || "1");
-        const r = el.getBoundingClientRect();
-        if (r.bottom < -260 || r.top > vh + 260) { if (el.style.transform) el.style.transform = ""; const st0 = magRef.current.get(el); if (st0) { st0.x = 0; st0.y = 0; st0.s = 1; } return; }
-        let par = 0;
-        if (d !== 1) par = (r.top + r.height / 2 - vh / 2) * (d - 1) * 0.45;
-        let bob = 0;
-        if (el.dataset.bob === "1") { const seed = parseInt(el.dataset.seed || "0", 10); const amp = 4 + (seed * 37 % 31) / 10; const per = 5 + (seed * 53 % 30) / 10; const ph = (seed * 97 % 628) / 100; bob = Math.sin(t * 6.2832 / per + ph) * amp; }
+        const target = (top + h / 2 - vh / 2) * (d - 1) * 0.6;
+        if (Math.abs(target - st.p) > 0.05) settling = true;
+        st.p += (target - st.p) * 0.075;
+        const seed = parseInt(el.dataset.seed || "0", 10);
+        const amp = 2 + (seed % 10) / 10, per = 7 + (seed % 30) / 10, ph = (seed * 97 % 628) / 100;
+        const bob = Math.sin(t * 6.2832 / per + ph) * amp;
         let mx = 0, my = 0, ms = 1;
         if (fine && ptr.inField) {
-          const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+          const cx = left + w / 2, cy = top + st.p + h / 2;
           const dx = cx - ptr.x, dy = cy - ptr.y;
           const dist = Math.hypot(dx, dy);
           let tx = 0, ty = 0, ts = 1;
-          if (ptr.x >= r.left && ptr.x <= r.right && ptr.y >= r.top && ptr.y <= r.bottom) { ts = 1.04; anyHot = true; if (hotRef.current !== el) { if (hotRef.current) hotRef.current.classList.remove("hot"); hotRef.current = el; el.classList.add("hot"); } }
-          else if (dist < 260 && dist > 1) { const push = (1 - dist / 260) * 10; tx = dx / dist * push; ty = dy / dist * push; }
-          let st = magRef.current.get(el); if (!st) { st = { x: 0, y: 0, s: 1 }; magRef.current.set(el, st); }
+          if (ptr.x >= left && ptr.x <= left + w && ptr.y >= top + st.p && ptr.y <= top + st.p + h) { ts = 1.04; anyHot = true; if (hotRef.current !== el) { if (hotRef.current) hotRef.current.classList.remove("hot"); hotRef.current = el; el.classList.add("hot"); } }
+          else if (dist < 200 && dist > 1) { const push = (1 - dist / 200) * 7; tx = dx / dist * push; ty = dy / dist * push; }
           st.x += (tx - st.x) * 0.18; st.y += (ty - st.y) * 0.18; st.s += (ts - st.s) * 0.18;
           mx = st.x; my = st.y; ms = st.s;
         }
-        const sk = skewBase * d;
-        el.style.transform = `translate(${mx.toFixed(1)}px, ${(par + bob + my).toFixed(1)}px) skewY(${sk.toFixed(2)}deg) scale(${ms.toFixed(3)})`;
+        el.style.transform = `translate3d(${mx.toFixed(1)}px, ${(st.p + bob + my).toFixed(1)}px, 0) scale(${ms.toFixed(3)})`;
       });
       if (hotRef.current && (!anyHot || !ptr.inField)) { hotRef.current.classList.remove("hot"); hotRef.current = null; }
-      if (bigmarkRef.current) { const drift = Math.min(sy * 0.05, 54); bigmarkRef.current.style.transform = `translate(-50%, calc(-50% - ${drift.toFixed(1)}px))`; }
-    };
-    raf = requestAnimationFrame(loop);
-    const onMove = e => { pointerRef.current = { x: e.clientX, y: e.clientY, inField: !!(e.target && e.target.closest && e.target.closest(".field")) }; };
+      if (bigmarkRef.current) { const dtg = Math.min(sy * 0.05, 54); driftCur += (dtg - driftCur) * 0.075; bigmarkRef.current.style.transform = `translate(-50%, calc(-50% - ${driftCur.toFixed(1)}px))`; }
+      if (!anyVisible && !settling && !ptr.inField && !cursorActive) { running = false; cancelAnimationFrame(raf); }
+    }
     window.addEventListener("pointermove", onMove, { passive: true });
-    return () => { cancelAnimationFrame(raf); window.removeEventListener("pointermove", onMove); };
+    window.addEventListener("scroll", onWake, { passive: true });
+    window.addEventListener("resize", onWake);
+    document.addEventListener("visibilitychange", onVis);
+    wake();
+    return () => { running = false; cancelAnimationFrame(raf); window.removeEventListener("pointermove", onMove); window.removeEventListener("scroll", onWake); window.removeEventListener("resize", onWake); document.removeEventListener("visibilitychange", onVis); };
   }, [items]);
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    if (!window.matchMedia("(pointer: fine)").matches) return;
-    const el = cursorRef.current; if (!el) return;
-    let tx = -999, ty = -999, x = -999, y = -999, sc = 0.6, op = 0, show = 0, raf = 0;
-    const move = e => {
-      tx = e.clientX; ty = e.clientY;
-      const ae = document.activeElement;
-      const holder = (!(ae && ae.tagName === "INPUT") && e.target && e.target.closest) ? e.target.closest("[data-cursor]") : null;
-      show = holder ? 1 : 0;
-      const v = holder ? holder.getAttribute("data-cursor") : null;
-      setCursorLabel(prev => prev === v ? prev : v);
-    };
-    const loop = () => {
-      raf = requestAnimationFrame(loop);
-      x += (tx - x) * 0.16; y += (ty - y) * 0.16;
-      sc += ((show ? 1 : 0.6) - sc) * 0.2; op += (show - op) * 0.2;
-      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -150%) scale(${sc.toFixed(3)})`;
-      el.style.opacity = op.toFixed(3);
-    };
-    window.addEventListener("pointermove", move, { passive: true });
-    raf = requestAnimationFrame(loop);
-    return () => { window.removeEventListener("pointermove", move); cancelAnimationFrame(raf); };
-  }, []);
   useEffect(() => { try { localStorage.setItem("saa-board", JSON.stringify(board)); } catch {} }, [board]);
   useEffect(() => {
     if (prevBoardRef.current === null) { prevBoardRef.current = board.length; return; }
@@ -425,7 +494,7 @@ export default function Page() {
   useEffect(() => { const h = e => { if (e.key === "/" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); inputRef.current && inputRef.current.focus(); } if (e.key === "Escape") { closeSel(); closeBoard(); closeBrowse(); closeSrc(); } if (sel && document.activeElement.tagName !== "INPUT") { if (e.key === "ArrowRight") navSel(1); if (e.key === "ArrowLeft") navSel(-1); if (e.key === "f" || e.key === "F") doFlip(); } }; window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, [sel, boardOpen, browseOpen, srcOpen, items, flipped]);
   const saved = id => board.some(b => b.id === id);
   const toggle = (it, e) => { const was = saved(it.id); setBoard(b => was ? b.filter(x => x.id !== it.id) : [...b, it]); if (!was) { setFlashId(it.id); setTimeout(() => setFlashId(f => f === it.id ? null : f), 950); if (e && e.currentTarget) { const r = e.currentTarget.getBoundingClientRect(); setBurst({ x: r.left + r.width / 2, y: r.top + r.height / 2, id: Date.now() }); setTimeout(() => setBurst(null), 540); } } };
-  const go = v => { setView(v); viewRef.current = v; setPage(0); load(v, 0); window.scrollTo(0, 0); };
+  const go = v => { setView(v); viewRef.current = v; setLayoutSeed(Math.floor(Math.random() * 1000000)); setPage(0); load(v, 0); window.scrollTo(0, 0); };
   const search = () => { const q = query.trim(); go(q ? { type:"query", q } : { type:"featured" }); };
   const browseTo = terms => { closeBrowse(); go({ type:"terms", terms }); };
   const more = async () => { if (loadingRef.current) return; const p = page + 1; setPage(p); setLoading(true); loadingRef.current = true; const r = await fetchView(viewRef.current, p); setItems(prev => dedupe([...prev, ...shuffle(r)])); setLoading(false); loadingRef.current = false; };
@@ -436,6 +505,31 @@ export default function Page() {
     io.observe(el);
     return () => io.disconnect();
   }, [items, loading]);
+
+  useEffect(() => {
+    const el = fieldRef.current; if (!el) return;
+    const upd = () => setDims({ w: el.clientWidth, h: window.innerHeight });
+    upd();
+    const ro = new ResizeObserver(upd);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const density = view.type === "featured" ? 1 : 0.85;
+  const placements = useMemo(() => {
+    if (!dims.w || items.length === 0) return null;
+    const W = dims.w, per = 24, out = [];
+    const cardW = Math.min(320, W * 0.9);
+    const cardCols = Math.max(2, Math.ceil(cardW / (W / 12)));
+    const cardH = W < 760 ? 480 : 445;
+    let base = 0;
+    for (let b = 0; b * per < items.length; b++) {
+      const n = Math.min(per, items.length - b * per);
+      const res = placeBatch(n, layoutSeed + b * 1013, W, { first: b === 0, density, vh: dims.h || 900, cardCols, cardH });
+      res.slots.forEach((s, i) => { out[b * per + i] = { x: s.x, y: s.y + base, w: s.w, h: s.h, asp: s.asp, depth: s.depth }; });
+      base += res.height + Math.round(80 * density);
+    }
+    return { slots: out, totalH: base, card: { x: 6, y: 116, w: cardW } };
+  }, [items, dims, layoutSeed, density]);
 
   const onHandleStart = e => { dragRef.current = { y: e.touches[0].clientY, dy: 0 }; };
   const onHandleMove = e => { if (!dragRef.current || !sheetRef.current) return; const dy = Math.max(0, e.touches[0].clientY - dragRef.current.y); dragRef.current.dy = dy; sheetRef.current.style.transition = "none"; sheetRef.current.style.transform = `translateY(${dy}px)`; };
@@ -476,9 +570,9 @@ export default function Page() {
     <main className="river">
       {loading && items.length === 0 && <p className="note">Loading works from the Met, the V&A, the Art Institute of Chicago, the Cleveland Museum of Art, Wikimedia Commons and Openverse…</p>}
       {!loading && items.length === 0 && (<div className="empty"><p>Nothing came back for that search. Try one of these:</p>{PHRASES.slice(0,3).map(([label, q]) => <button key={label} onClick={() => { setQuery(label); go({ type:"query", q }); }}>{label}</button>)}</div>)}
-      <div className="field" ref={fieldRef}>
-        {items.length > 0 && (<div className="tile sz-m introcard" data-depth="1"><strong>Miniature Worlds</strong><p>Small paintings, vast universes, from the courts and monasteries of South Asia.</p><p>Mughal Art Archive is a search engine for open access art. Explore copyright free images from The Met, the V&A, and other sources, spanning every century.</p><p className="srcs">Live sources: The Met · V&A · Art Institute of Chicago · Cleveland Museum of Art · Wikimedia Commons · Openverse</p></div>)}
-        {items.map((it, idx) => { const p = PATTERN[idx % PATTERN.length]; return (<div className={`tile sz-${p.s} ap-${p.a}`} key={it.id} data-depth={p.d} data-cursor="View" data-bob={idx < 16 ? "1" : "0"} data-seed={idx} style={{ marginLeft: p.ml + "%" }}>
+      <div className="field" ref={fieldRef} style={placements ? { height: placements.totalH } : undefined}>
+        {placements && items.length > 0 && (<div className="tile introcard" style={{ left: placements.card.x, top: placements.card.y, width: placements.card.w }}><strong>Miniature Worlds</strong><p>Small paintings, vast universes, from the courts and monasteries of South Asia.</p><p>Mughal Art Archive is a search engine for open access art. Explore copyright free images from The Met, the V&A, and other sources, spanning every century.</p><p className="srcs">Live sources: The Met · V&A · Art Institute of Chicago · Cleveland Museum of Art · Wikimedia Commons · Openverse</p></div>)}
+        {items.map((it, idx) => { const s = placements ? placements.slots[idx] : null; return (<div className="tile" key={it.id} data-depth={s ? s.depth : 1} data-cursor="View" data-seed={idx} data-px={s ? s.x : 0} data-py={s ? s.y : 0} data-pw={s ? s.w : 0} data-ph={s ? s.h : 0} style={s ? { left: s.x, top: s.y, width: s.w, aspectRatio: String(s.asp) } : { display: "none" }}>
           <button className="tbtn" onClick={() => openSel(it)} aria-label={displayTitle(it)}><img src={it.img} alt={displayTitle(it)} loading="lazy" onLoad={e => e.currentTarget.classList.add("ld")} onError={e => e.currentTarget.classList.add("ld")}/></button>
         </div>); })}
       </div>
