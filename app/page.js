@@ -19,6 +19,8 @@ const Star = ({ size = 18 }) => (
   </svg>
 );
 
+const PORTFOLIO = ""; // set to the portfolio URL to link the credit
+const Credit = () => (PORTFOLIO ? <a className="credit" href={PORTFOLIO} target="_blank" rel="noreferrer">Coded by Anushka Kelkar ↗</a> : <span className="credit">Coded by Anushka Kelkar</span>);
 const TRY = ["Elephants at court", "Ragamala", "Radha and Krishna", "Peacocks", "Jahangir", "Kangra", "Gold leaf", "Hunting scenes"];
 const sub = it => [it.museum, it.date].filter(Boolean).join(" · ");
 const place = it => it.place || it.maker || "—";
@@ -231,6 +233,7 @@ export default function Page() {
         </>)}
         {!loading && !items.length && booted && <p>Nothing came back for that. <button onClick={() => setOverlay("search")}>Try another search</button></p>}
       </div>
+      <div className="gcredit"><Credit/></div>
       {trail.length > 0 && (<div className="trail" aria-label="Your path">
         {trail.map((e, j) => <button key={e.item.id + j} style={{ "--j": j }} onClick={() => backTo(j)} title={"Back to " + (e.view.label || "all works")}><img src={e.item.img} alt=""/></button>)}
         <span className="trailtxt">Path</span>
@@ -251,7 +254,7 @@ export default function Page() {
 
     {overlay === "search" && <SearchOverlay query={query} setQuery={setQuery} onSubmit={searchSubmit} onPick={browseTo}/>}
     {overlay === "board" && <BoardOverlay board={board} onOpen={openLb} onRemove={toggleSave}/>}
-    {overlay === "menu" && (<div className="sheet menu"><nav>{nav.map(([k, l]) => <button key={k} onClick={() => navClick(k)}>{l}</button>)}</nav></div>)}
+    {overlay === "menu" && (<div className="sheet menu"><nav>{nav.map(([k, l]) => <button key={k} onClick={() => navClick(k)}>{l}</button>)}</nav><div className="mcredit"><Credit/></div></div>)}
 
     {lb && <Lightbox lb={lb} setLb={setLb} saved={saved} toggleSave={toggleSave} onGone={() => setLb(null)} onSimilar={it => { setLb(l => ({ ...l, phase: "leave", start: -1 })); setTimeout(() => drift(it), 200); }}/>}
   </>);
@@ -431,6 +434,7 @@ function Footer() {
     <footer className="foot">
       <div><b>Mughal Art Archive</b><span>Open access art from South Asia</span><span>Code MIT · images per museum licence</span></div>
       <div><b>Sources</b><span>The Met · V&A · Art Institute of Chicago</span><span>Cleveland Museum of Art · Wikimedia Commons · Openverse</span></div>
+      <div className="fright"><Credit/></div>
     </footer>
   );
 }
