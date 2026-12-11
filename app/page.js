@@ -19,7 +19,7 @@ const Star = ({ size = 18 }) => (
   </svg>
 );
 
-const PORTFOLIO = ""; // set to the portfolio URL to link the credit
+const PORTFOLIO = "https://www.anushkakelkar.site/";
 const Credit = () => (PORTFOLIO ? <a className="credit" href={PORTFOLIO} target="_blank" rel="noreferrer">Coded by Anushka Kelkar ↗</a> : <span className="credit">Coded by Anushka Kelkar</span>);
 const TRY = ["Elephants at court", "Ragamala", "Radha and Krishna", "Peacocks", "Jahangir", "Kangra", "Gold leaf", "Hunting scenes"];
 const sub = it => [it.museum, it.date].filter(Boolean).join(" · ");
